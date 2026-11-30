@@ -71,18 +71,31 @@ Item {
         } catch (error) {
             return
         }
-        // The document arrives as an opaque C++ pointer, whose description
-        // reads: Document(0x…) "name""id""page=0/1""pdf"
-        importer.imported.connect(document => {
-            const fields = String(document).match(/"([^"]*)"/g) || []
-            const values = fields.map(field => field.slice(1, -1))
-            const id = values.find(value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value)) || ""
-            library.imported(id, values[0] || "")
-            library.settle()
-        })
-        importer.failed.connect(url => {
-            library.failed(String(url).replace(/^file:\/\//, ""))
-            library.settle()
-        })
+        importer.imported.connect(onImported)
+        importer.failed.connect(onFailed)
+    }
+
+    // The importer outlives the app: without this, its signals would keep
+    // calling the handlers of closed apps
+    Component.onDestruction: {
+        if (importer) {
+            importer.imported.disconnect(onImported)
+            importer.failed.disconnect(onFailed)
+        }
+    }
+
+    // The document arrives as an opaque C++ pointer, whose description reads:
+    // Document(0x…) "name""id""page=0/1""pdf"
+    function onImported(document) {
+        const fields = String(document).match(/"([^"]*)"/g) || []
+        const values = fields.map(field => field.slice(1, -1))
+        const id = values.find(value => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value)) || ""
+        library.imported(id, values[0] || "")
+        settle()
+    }
+
+    function onFailed(url) {
+        library.failed(String(url).replace(/^file:\/\//, ""))
+        settle()
     }
 }
