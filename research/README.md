@@ -1,8 +1,9 @@
 # Research apps
 
-AppLoad apps used to work out how xochitl's native ink works, kept for
-reference and for digging further. Neither is needed to use `NativeInk.qml`.
-Both need the rm-sdk extension. To try one, pack and install it like any app:
+AppLoad apps used to work out how xochitl works, kept for reference and for
+digging further. None is needed to use `NativeInk.qml` or `Library.qml`. The
+ink probes need the rm-sdk extension. To try one, pack and install it like any
+app:
 
 ```sh
 cd research/ink-probe && rcc --binary -o resources.rcc application.qrc
@@ -21,7 +22,17 @@ then tap Reload in AppLoad's menu.
 - `pen-debug-log`: turns xochitl's pen debug messages on until xochitl
   restarts, to see what a real notebook does with the pen.
 
-What the probes found, in order:
+- `library-probe`: checks that xochitl's `DocumentImporter`
+  (`xofm.libs.library`) and `PlatformHelpers` (`com.remarkable`) are
+  reachable, imports `/home/root/probe-import.pdf` into My files, and tries
+  `PlatformHelpers.exportFile()` on the id in `/home/root/probe-export-id.txt`.
+  It found that importing works live (`importFromUrls(urls, "")`, the
+  `imported` signal carrying the new document), that xochitl's `finished`
+  comes before the per-file `imported`/`failed` signals, and that
+  `PlatformHelpers` is undefined on the tablet. `Library.qml` came out of it.
+  It needs no extension.
+
+What the ink probes found, in order:
 
 1. The pen types are QML types xochitl registers, in `com.remarkable`
    (`PenInputSurface`, `PenInputLineHandler`, `SceneView`) and
