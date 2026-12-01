@@ -6,6 +6,7 @@
 //   rm-input swipe X1 Y1 X2 Y2 [milliseconds]
 //   rm-input pen X1,Y1 X2,Y2 ... [/ X1,Y1 ...]   pen strokes through the points,
 //                                    "/" lifting the pen between strokes
+//   rm-input eraser X1,Y1 ...        the same with the pen's eraser end
 //   rm-input record [touch|pen] [seconds]   prints the raw events, to compare
 //
 // RM_SCREEN_WIDTH and RM_SCREEN_HEIGHT set the screen size, by default the
@@ -173,6 +174,7 @@ static int usage(void)
     fprintf(stderr, "Usage: rm-input tap X Y\n"
                     "       rm-input swipe X1 Y1 X2 Y2 [milliseconds]\n"
                     "       rm-input pen X1,Y1 X2,Y2 ... [/ X1,Y1 ...]\n"
+                    "       rm-input eraser X1,Y1 ...\n"
                     "       rm-input record [touch|pen] [seconds]\n");
     return 1;
 }
@@ -228,10 +230,11 @@ int main(int argc, char *argv[])
         return 0;
     }
 
-    if (strcmp(argv[1], "pen") == 0) {
+    if (strcmp(argv[1], "pen") == 0 || strcmp(argv[1], "eraser") == 0) {
         if (argc < 3) {
             return usage();
         }
+        const int tool = strcmp(argv[1], "eraser") == 0 ? BTN_TOOL_RUBBER : BTN_TOOL_PEN;
         struct device pen;
         if (!openDevice(&pen, BTN_TOOL_PEN, ABS_X, ABS_Y, ABS_PRESSURE)) {
             fprintf(stderr, "No pen digitizer found\n");
@@ -247,7 +250,7 @@ int main(int argc, char *argv[])
                     emit(pen.fd, EV_KEY, BTN_TOUCH, 0);
                     penAt(&pen, lastX, lastY, 0);
                     sleepMs(30);
-                    emit(pen.fd, EV_KEY, BTN_TOOL_PEN, 0);
+                    emit(pen.fd, EV_KEY, tool, 0);
                     report(pen.fd);
                     sleepMs(120);
                     down = 0;
@@ -260,7 +263,7 @@ int main(int argc, char *argv[])
             }
             if (!down) {
                 // Hover in, then touch down
-                emit(pen.fd, EV_KEY, BTN_TOOL_PEN, 1);
+                emit(pen.fd, EV_KEY, tool, 1);
                 penAt(&pen, x, y, 0);
                 sleepMs(30);
                 emit(pen.fd, EV_KEY, BTN_TOUCH, 1);
