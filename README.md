@@ -69,8 +69,8 @@ extension, and falls back to drawing with the mouse elsewhere, e.g. in
 xochitl draws the ink live but doesn't give the strokes to apps, so the app's
 backend records them from the digitizer with `templates/appload/backend/pen_strokes.h`
 and passes them to `NativeInk.addScreenStroke()`, which keeps and draws them;
-the eraser end erases the ink it passes over. See Dice & Life's notes page for
-a complete example.
+the eraser end erases the ink it passes over. See Dice & Life's match tracker
+(its notes) for a complete example.
 
 What it took, for the curious: xochitl's pen manager only routes the pen to
 input surfaces on its main window item (the one with a `penInput` property),
@@ -79,6 +79,40 @@ window, where the manager finds no area to draw in and hands the pen to the UI
 as a mouse. The surface and handler also need `setTransform()` with real
 `QTransform`s, which is why the extension exists. `Logging.setFilterRules()`
 with `rm.peninput`, `rm.digitizer` and `rm.stroke` shows the whole pipeline.
+
+## Sharing over Wi-Fi
+
+`templates/appload/backend/http_share.h` serves an app's files to browsers on
+the same Wi-Fi, from the backend: a small HTTP server on plain sockets (no
+Qt), polled with AppLoad's socket, answering each request at once through a
+handler of yours. It comes with the tablet's Wi-Fi address (for the URL to
+show) and a zip writer, to download everything at once.
+
+```cpp
+#include "http_share.h"
+
+share::Server server;
+const std::string url = server.start([](const std::string &path, const std::string &query) {
+    if (path == "/") {
+        return share::Server::Response { "200 OK", "text/html; charset=utf-8", "<h1>Hello</h1>" };
+    }
+    return share::Server::Response { "404 Not Found", "text/plain", "Not found" };
+});
+// url: "http://192.168.1.17:8080" (8081 or 8082 if taken), "" if it couldn't listen
+
+// In the backend's poll loop, beside AppLoad's socket (poll skips the -1 of a stopped server):
+pollfd fds[2] = { { appload.fd(), POLLIN, 0 }, { server.fd(), POLLIN, 0 } };
+poll(fds, 2, -1);
+if (fds[1].revents & POLLIN) {
+    server.accept();
+}
+```
+
+A `Response` can set `filename` for the browser to save it rather than show
+it. Keep the handler's paths inside the app's folder: Dice & Life's (its
+match tracker's Share over Wi-Fi) serves `/file/<path>` only for paths under
+`~/.local/share/dice`, and a page drawn by the browser from a JSON
+endpoint. Tell users to type the `http://`: without it, browsers try `https://`.
 
 ## Importing files into the library
 
