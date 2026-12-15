@@ -197,3 +197,8 @@ They're also available without the dev shell:
 ```sh
 nix run github:cyprienruffino/nix-remarkable-sdk#rm-deploy -- dist/myapp
 ```
+
+## Handoffs
+
+[handoffs/](handoffs) has where each project stands (reScoreable, Dice & Life,
+this SDK, the other apps), how to work on it, and what to do next.
