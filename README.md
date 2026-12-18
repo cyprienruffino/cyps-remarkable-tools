@@ -190,7 +190,18 @@ Both use the `remarkable` ssh host, set `RM_HOST` to use another one.
   Taps mirror what a real finger sends, which `rm-input record [touch|pen]`
   prints for comparison. To close a fullscreen AppLoad app, swipe down from
   the top center (`rm-input swipe 477 0 477 250`) and tap the X right away,
-  before AppLoad's title bar hides again.
+  before AppLoad's title bar hides again. The screen size follows the
+  tablet's model (Paper Pro or Move).
+- `rm-input key KEY[+KEY...] ...` and `rm-input type TEXT` press keys on the
+  Type Folio, which must be attached: xochitl reads them with its own layout
+  and AppLoad forwards them to the app, like real keys. `key` names keys by
+  their Linux names, so by their position: `esc`, `enter`, `space`,
+  `ctrl+c`, `shift+a`, `altgr+e`, `leftbrace`, `backslash`... On a French
+  folio `a` is the key printed Q, and `backslash` is the `<>` key. `type`
+  types letters, digits, spaces and newlines, finding their keys in the
+  folio's language; other characters need `key`. The kernel drops codes the
+  folio doesn't declare (such as `102nd`), and `rm-input record
+  key` prints what the real keys send.
 
 They're also available without the dev shell:
 

@@ -8,8 +8,8 @@ whenever it's limiting; reusable pieces from the apps belong here.
 - An aarch64 cross gcc, with `$RM_TOOLCHAIN_FILE` for CMake.
 - Host Qt 6 `rcc`, `qml` and `qmltestrunner`.
 - [scripts/](../scripts): `rm-deploy`, `rm-logs`, `rm-input` (tap, swipe,
-  pen, eraser) and `rm-screenshot`, all through the `remarkable` ssh host
-  (or `RM_HOST=root@10.11.99.1` over USB).
+  pen, eraser, folio keys) and `rm-screenshot`, all through the `remarkable`
+  ssh host (or `RM_HOST=root@10.11.99.1` over USB).
 - [appload-run](../appload-run): runs an AppLoad app on the PC with its real
   backend, with `--tap`, `--screenshot` and `--size pro`.
 

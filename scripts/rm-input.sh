@@ -17,4 +17,10 @@ if ! ssh "$host" "echo '$checksum  $remote' | md5sum -c -s 2>/dev/null"; then
     ssh "$host" "chmod +x $remote.new && mv $remote.new $remote"
 fi
 
-ssh "$host" "$remote" "$@"
+# ssh joins the arguments into one command line: quote each for the tablet's
+# shell, so "rm-input type 'a b'" keeps its space
+quoted=""
+for arg in "$@"; do
+    quoted="$quoted '$(printf '%s' "$arg" | sed "s/'/'\\\\''/g")'"
+done
+ssh "$host" "$remote$quoted"
