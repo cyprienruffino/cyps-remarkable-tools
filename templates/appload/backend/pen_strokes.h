@@ -7,14 +7,16 @@
 //   pen.open();                      // poll(pen.fd()) alongside AppLoad's socket
 //   pen.read([](const rmpen::Stroke &stroke) { ... });
 //
-// The digitizer maps straight to the screen on the Paper Pro Move: screen
-// pixel = raw value * screen size / axis maximum.
+// The digitizer maps straight to the screen on the Paper Pro and the Paper
+// Pro Move: screen pixel = raw value * screen size / axis maximum. The screen
+// size is the tablet's own unless given.
 #ifndef RMPEN_PEN_STROKES_H
 #define RMPEN_PEN_STROKES_H
 
 #include <cerrno>
 #include <climits>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -49,9 +51,12 @@ public:
     }
 
     // Finds the digitizer: the input device with a pen tool and absolute axes.
-    // The screen size defaults to the Paper Pro Move's.
-    bool open(int screenWidth = 954, int screenHeight = 1696)
+    // The screen size defaults to the tablet's (screenSize()).
+    bool open(int screenWidth = 0, int screenHeight = 0)
     {
+        if (screenWidth <= 0 || screenHeight <= 0) {
+            screenSize(&screenWidth, &screenHeight);
+        }
         m_screenWidth = screenWidth;
         m_screenHeight = screenHeight;
         for (int i = 0; i < 32; i++) {
@@ -74,6 +79,22 @@ public:
     }
 
     int fd() const { return m_fd; }
+
+    // The tablet's screen size, in pixels, from its model: the Paper Pro
+    // ("Ferrari") or else the Paper Pro Move ("Chiappa")
+    static void screenSize(int *width, int *height)
+    {
+        char machine[128] = "";
+        if (FILE *file = fopen("/sys/devices/soc0/machine", "r")) {
+            if (!fgets(machine, sizeof machine, file)) {
+                machine[0] = 0;
+            }
+            fclose(file);
+        }
+        const bool pro = strstr(machine, "Ferrari") != nullptr;
+        *width = pro ? 1620 : 954;
+        *height = pro ? 2160 : 1696;
+    }
 
     // Reads pending events, calling onStroke for each stroke finished. Returns
     // false once the device is gone.

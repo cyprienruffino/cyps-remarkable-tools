@@ -16,6 +16,11 @@
 //   }
 //   // In the AppLoad endpoint's onMessageReceived, for the backend's strokes:
 //   ink.addScreenStroke(stroke.points, stroke.eraser)
+//
+// Without the extension (or xochitl's pen types), the pen reaches the app as
+// a mouse and the fallback draws: the app must then drop the backend's
+// strokes, or each would be drawn twice. Apps check once whether `import
+// RmSdk` works, as the template's main.qml shows in a comment.
 import QtQuick
 
 Item {
@@ -24,6 +29,8 @@ Item {
     // Strokes, each a flat list of x, y coordinates in this item
     property var strokes: []
     property real lineWidth: 3
+    // The live ink's thickness, in xochitl's units
+    property real nativeLineThickness: 2
     // How close the eraser must pass to ink to erase it, in pixels
     property real eraserRadius: 20
     // Whether xochitl's native ink is in use, rather than the fallback
@@ -178,7 +185,7 @@ Item {
             nativeHandler = Qt.createQmlObject(
                 "import xofm.libs.devicesceneview; ScenePenInputHandler {}", ink)
             nativeHandler.sampleRate = penInputOwner.penInput.sampleRate
-            nativeHandler.lineThickness = 2
+            nativeHandler.lineThickness = ink.nativeLineThickness
             // xochitl's default eraser trace (2.4) roughly matches a 14 pixel radius
             nativeHandler.eraserThickness = 2.4 * eraserRadius / 14
             const transforms = Qt.createQmlObject("import RmSdk; import QtQml; QtObject { function identity() { return Transforms.identity() } }", ink)

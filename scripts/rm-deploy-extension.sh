@@ -1,4 +1,6 @@
-# Installs a xovi extension (.so) on the tablet and restarts xochitl to load it.
+# Installs a xovi extension (.so) on the tablet and restarts xochitl to load it,
+# through /home/root/xovi/start: a plain restart of xochitl only keeps xovi
+# while its systemd drop-in, which that script mounts, is still there.
 #   rm-deploy-extension <extension.so>
 # xovi loads extensions when xochitl starts, and a broken one crashes it on
 # every start until the tablet reboots, so this:
@@ -27,7 +29,7 @@ ssh "$host" 'set -e
     fi'
 
 scp -q "$1" "$host:$remote.new"
-ssh "$host" "mv $remote.new $remote && systemctl restart xochitl"
+ssh "$host" "mv $remote.new $remote && /home/root/xovi/start >/dev/null 2>&1"
 echo "Installed $name, restarted xochitl, waiting for it to settle"
 sleep 35
 
@@ -50,8 +52,8 @@ case "$status" in
             echo "Removed $name" >&2
             ssh "$host" '
                 if tr "\0" "\n" < /proc/$(pidof xochitl)/environ | grep -q "^LD_PRELOAD=.*xovi"; then
-                    systemctl restart xochitl
-                    echo "Restarted xochitl" >&2
+                    /home/root/xovi/start >/dev/null 2>&1
+                    echo "Restarted xochitl with xovi" >&2
                 else
                     echo "The tablet rebooted: start xovi again with /home/root/xovi/start" >&2
                 fi'

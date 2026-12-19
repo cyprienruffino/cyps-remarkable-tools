@@ -11,6 +11,20 @@ Rectangle {
     readonly property int msgReady: 100
     readonly property int msgShouted: 101
 
+    // With NativeInk and the backend's pen strokes (backend/pen_strokes.h):
+    // whether xochitl's native ink works here. It needs the SDK's rm-sdk xovi
+    // extension; without it NativeInk lets the pen draw as a mouse, and the
+    // backend's strokes must be dropped, or each is drawn twice.
+    //
+    // readonly property bool nativeInk: {
+    //     try {
+    //         Qt.createQmlObject("import RmSdk; import QtQml; QtObject {}", root).destroy()
+    //         return true
+    //     } catch (error) {
+    //         return false
+    //     }
+    // }
+
     // Called by AppLoad when the app is closed; stops the backend
     function unloading() {
         backend.terminate()

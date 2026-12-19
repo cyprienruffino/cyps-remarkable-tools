@@ -82,7 +82,13 @@ xochitl draws the ink live but doesn't give the strokes to apps, so the app's
 backend records them from the digitizer with `templates/appload/backend/pen_strokes.h`
 and passes them to `NativeInk.addScreenStroke()`, which keeps and draws them;
 the eraser end erases the ink it passes over. See Dice & Life's match tracker
-(its notes) for a complete example.
+(its notes) for a complete example. `pen_strokes.h` maps the pen to the
+tablet's own screen, Paper Pro or Move, unless given a size.
+
+Without the extension, `NativeInk` falls back to the pen as a mouse, which
+draws too: the app must then drop the backend's strokes, or each is drawn
+twice. The template's `main.qml` shows the check (whether `import RmSdk`
+works).
 
 What it took, for the curious: xochitl's pen manager only routes the pen to
 input surfaces on its main window item (the one with a `penInput` property),
