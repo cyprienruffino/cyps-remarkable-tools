@@ -236,7 +236,7 @@ from the PC; both can be run again, to update or repair.
   `~/.claude/CLAUDE.md`: what the tablet is, where files can go, BusyBox's
   quirks, how to build programs, and AppLoad. Then log in once, over ssh where
   copy-paste works: `ssh remarkable`, `claude`, `/login`, and open the URL it
-  gives on any device. The login is kept in `~/.claude`, and works in Yaft
+  gives on any device. The login is kept in `~/.claude`, and works in reTerm
   too. Without a browser at all, `claude setup-token` on the PC gives a token
   for `CLAUDE_CODE_OAUTH_TOKEN` on the tablet.
 - `rm-setup-debian [PACKAGE...]` sets up a Debian 13 chroot in `/home/debian`,

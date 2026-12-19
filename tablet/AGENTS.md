@@ -2,8 +2,8 @@
 
 You are running on the tablet itself, as root: a reMarkable Paper Pro
 ("Ferrari", 1620×2160) or Paper Pro Move ("Chiappa", 954×1696), whichever
-`/sys/devices/soc0/machine` names. The user reaches you over SSH or from Yaft,
-a terminal on the tablet's e-ink screen.
+`/sys/devices/soc0/machine` names. The user reaches you over SSH or from
+reTerm, a terminal on the tablet's e-ink screen.
 
 ## Hardware and system
 
@@ -64,7 +64,7 @@ There is no X11 or Wayland: graphical apps go through AppLoad (below).
 - AppLoad (a xovi extension) runs the user's apps, in
   `~/xovi/exthome/appload/<app>/`: an `external.manifest.json`, then either a
   QML frontend or a native binary drawing through qtfb. Its menu's Reload
-  button picks up new or changed apps. Yaft (`yaft-rmpp`) is one.
+  button picks up new or changed apps. reTerm (`reterm`), the terminal, is one.
 - xochitl's log: `journalctl -u xochitl -f`; AppLoad and the apps it starts
   log there too.
 
@@ -91,11 +91,11 @@ missing, it's `tablet/appload-run` in a checkout of cyps-remarkable-tools.
 - Only the files are separate: a backend that reads the pen (for the eraser)
   still sees the real one, and one that shares over Wi-Fi really does.
 - Not covered: e-ink refresh, pen latency, native ink, shader effects, and
-  native (qtfb) apps such as Yaft. Those need the real screen, which
+  native (qtfb) apps such as reTerm. Those need the real screen, which
   `rm-input` taps for real: ask the user first.
 
 ## The terminal
 
-In Yaft, the screen is e-ink: every redraw shows, and fast ones ghost. Keep
+In reTerm, the screen is e-ink: every redraw shows, and fast ones ghost. Keep
 output short and avoid needless animation or repainting. The keyboard is the
 reMarkable Type Folio, in the standard xkb layout of its language.

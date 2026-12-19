@@ -11,6 +11,7 @@ Pro Move.
 | [reScoreable](https://github.com/cyprienruffino/reScoreable) | Live, v0.4.1 + unreleased work | [rescoreable.md](rescoreable.md) |
 | [Dice & Life](https://github.com/cyprienruffino/remarkable-dice) | Live, no releases | [dice.md](dice.md) |
 | This SDK | Live | [sdk.md](sdk.md) |
+| [reTerm](https://github.com/cyprienruffino/reTerm) | Live, on the Pro (Move untested) | its [README](https://github.com/cyprienruffino/reTerm#readme) |
 | [reCrossable](https://github.com/cyprienruffino/recrossable), [Sudoku](https://github.com/cyprienruffino/remarkable-sudoku), [templates](https://github.com/cyprienruffino/remarkable-templates) | Done, idle | [other-apps.md](other-apps.md) |
 
 ## The dev loop, for every AppLoad app
