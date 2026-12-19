@@ -56,6 +56,17 @@ display:
 QT_QPA_PLATFORM=offscreen appload-run --tap 477,890 --screenshot shot.png dist-pc/myapp
 ```
 
+With `--control SOCKET` the app stays open and takes commands, so that each
+can depend on what the last one did: `appload-run --send SOCKET tap 477,890`,
+`stroke X1,Y1:X2,Y2:...`, `screenshot shot.png` or `quit`.
+
+On the tablet itself, [tablet/appload-run](tablet/appload-run) wraps all this
+to test QML apps off-screen, e.g. from a Claude Code session: see "Testing
+AppLoad apps" in [tablet/AGENTS.md](tablet/AGENTS.md). It needs a checkout of
+this repo on the tablet and, in Debian, `qt6-base-dev` and
+`qt6-declarative-dev`. From the checkout, install it with
+`ln -s "$PWD/tablet/appload-run" ~/.local/bin/`.
+
 To use it from a project's own flake, take
 `inputs.remarkable-sdk.devShells.${system}.default`.
 

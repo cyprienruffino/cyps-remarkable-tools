@@ -68,6 +68,32 @@ There is no X11 or Wayland: graphical apps go through AppLoad (below).
 - xochitl's log: `journalctl -u xochitl -f`; AppLoad and the apps it starts
   log there too.
 
+## Testing AppLoad apps
+
+`appload-run` runs a QML app (one with a `manifest.json` and `resources.rcc`)
+off-screen, with its real backend: nothing shows on the tablet's screen. APP
+is an app's directory, or the name of an installed one. If the command is
+missing, it's `tablet/appload-run` in a checkout of cyps-remarkable-tools.
+
+    appload-run start APP            # opens it, and keeps it open
+    appload-run shot /tmp/shot.png   # then look at the picture
+    appload-run tap 968,56
+    appload-run stroke 100,900:400,950:700,900
+    appload-run log                  # the app's messages and QML errors
+    appload-run stop
+
+- Coordinates are screen pixels, as in the pictures. Take a new picture after
+  each step, and stop the app when done: one is open at a time.
+- `appload-run --tap X,Y --screenshot FILE APP` does it all in one go.
+- It runs a copy of the app with an empty, temporary home directory, so the
+  user's data is neither seen nor changed. After rebuilding the app, `stop`
+  and `start` again.
+- Only the files are separate: a backend that reads the pen (for the eraser)
+  still sees the real one, and one that shares over Wi-Fi really does.
+- Not covered: e-ink refresh, pen latency, native ink, shader effects, and
+  native (qtfb) apps such as Yaft. Those need the real screen, which
+  `rm-input` taps for real: ask the user first.
+
 ## The terminal
 
 In Yaft, the screen is e-ink: every redraw shows, and fast ones ghost. Keep

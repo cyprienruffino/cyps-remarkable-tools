@@ -1,0 +1,147 @@
+#!/bin/sh
+# Runs a QML AppLoad app off-screen on the tablet itself, with its real
+# backend, to test it without touching the screen.
+#   appload-run start [OPTION...] APP   opens APP and keeps it open
+#   appload-run tap X,Y                 taps it
+#   appload-run stroke X1,Y1:X2,Y2:...  draws on it, like the pen
+#   appload-run shot [FILE]             saves a picture (default: shot.png)
+#   appload-run log                     prints the app's messages
+#   appload-run stop                    closes it
+#   appload-run [OPTION...] --screenshot FILE APP
+#                                       all in one go, see appload-run --help
+# APP is an app's directory, or the name of an installed one. The app runs
+# from a copy, with an empty temporary home directory: the user's data is
+# neither seen nor changed.
+# Builds ../appload-run (or $APPLOAD_RUN_SRC) in the Debian chroot when it
+# changed. Needs qt6-base-dev and qt6-declarative-dev there.
+set -e
+src=${APPLOAD_RUN_SRC:-$(dirname "$(readlink -f "$0")")/../appload-run}
+cache=/home/root/.cache/appload-run
+bin=$cache/install/bin/appload-run
+session=/tmp/appload-run
+
+die() { echo "appload-run: $*" >&2; exit 1; }
+
+build() {
+    [ -f "$src/CMakeLists.txt" ] || die "no source in $src, set APPLOAD_RUN_SRC"
+    src=$(readlink -f "$src")
+    if [ -x "$bin" ] && [ "$(cat "$cache/source" 2>/dev/null)" = "$src" ] &&
+        [ -z "$(find "$src" -newer "$cache/source")" ]; then
+        return
+    fi
+    case "$src" in /home/root/*) ;; *) die "$src must be under /home/root, to build it in Debian" ;; esac
+    [ -d /home/debian/usr/lib/aarch64-linux-gnu/cmake/Qt6Quick ] ||
+        die "Qt is missing in Debian, run: debian apt install qt6-base-dev qt6-declarative-dev"
+    echo "Building appload-run (about a minute)" >&2
+    mkdir -p "$cache"
+    # Dated from before the build, in case the source changes during it
+    echo "$src" > "$cache/source.new"
+    if ! (cd "$cache" && debian cmake -S "$src" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX="$cache/install" && debian ninja -C build install) > "$cache/build.log" 2>&1; then
+        tail -n 30 "$cache/build.log" >&2
+        die "the build failed, see $cache/build.log"
+    fi
+    mv "$cache/source.new" "$cache/source"
+}
+
+# Copies app $1 to $2/app, next to the directories it runs with
+prepare() {
+    app=$1
+    [ -d "$app" ] || app=/home/root/xovi/exthome/appload/$1
+    [ -d "$app" ] || die "no such app: $1"
+    [ ! -f "$app/external.manifest.json" ] || die "$1 is a native app, only QML apps can run off-screen"
+    for f in manifest.json resources.rcc; do
+        [ -f "$app/$f" ] || die "no $f in $app"
+    done
+    (umask 077; mkdir -p "$2")
+    mkdir "$2/home" "$2/tmp"
+    cp -r "$app" "$2/app"
+}
+
+# Runs appload-run in directory $1 with the other arguments. With
+# launch="exec setsid" it replaces the shell, and outlives the terminal.
+run() {
+    dir=$1; shift
+    case "$(cat /sys/devices/soc0/machine)" in *Chiappa*) size=move ;; *) size=pro ;; esac
+    ${launch:-} env -u LD_PRELOAD -u QTFB_KEY -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_CACHE_HOME -u XDG_STATE_HOME \
+        HOME="$dir/home" TMPDIR="$dir/tmp" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+        "$bin" --size "$size" "$@" "$dir/app"
+}
+
+running() { pid=$(cat "$session/pid" 2>/dev/null) && grep -q appload-run "/proc/$pid/cmdline" 2>/dev/null; }
+send() {
+    running || die "no app is open, use: appload-run start APP"
+    "$bin" --send "$session/control" "$@"
+}
+
+command=${1:-}
+case "$command" in
+start)
+    shift
+    [ $# -gt 0 ] || die "which app? appload-run start APP"
+    ! running || die "$(cat "$session/name") is open already, close it with: appload-run stop"
+    build
+    for name; do :; done # the last argument
+    rm -rf "$session"
+    prepare "$name" "$session"
+    echo "$name" > "$session/name"
+    # The options, without APP
+    n=$#; while [ "$n" -gt 1 ]; do a=$1; shift; set -- "$@" "$a"; n=$((n - 1)); done; shift
+    (launch="exec setsid"; run "$session" --control "$session/control" "$@") < /dev/null > "$session/log" 2>&1 &
+    pid=$!
+    echo "$pid" > "$session/pid"
+    i=0
+    while [ ! -S "$session/control" ]; do
+        if ! kill -0 "$pid" 2>/dev/null || [ $i -ge 100 ]; then
+            kill "$pid" 2>/dev/null || true
+            cat "$session/log" >&2
+            die "$name didn't start"
+        fi
+        i=$((i + 1)); sleep 0.2
+    done
+    running || die "$name closed right away, see $session/log"
+    echo "$name is open"
+    ;;
+tap|stroke)
+    [ $# -eq 2 ] || die "usage: appload-run tap X,Y or stroke X1,Y1:X2,Y2:..."
+    send "$1" "$2"
+    ;;
+shot)
+    file=$(realpath "${2:-shot.png}")
+    send screenshot "$file"
+    echo "$file"
+    ;;
+log)
+    [ -f "$session/log" ] || die "no app was opened"
+    cat "$session/log"
+    ;;
+stop)
+    running || die "no app is open"
+    send quit || true
+    i=0
+    while running && [ $i -lt 25 ]; do i=$((i + 1)); sleep 0.2; done
+    if running; then kill -9 "$pid"; echo "appload-run: it was stuck, killed it" >&2; fi
+    rm -rf "$session"
+    ;;
+''|-h|help)
+    sed -n '2,/^set -e/{/^set -e/d;s/^# \{0,1\}//;p;}' "$0"
+    ;;
+--help)
+    build
+    QT_QPA_PLATFORM=offscreen "$bin" --help
+    ;;
+*)
+    case " $* " in
+        *" --screenshot "*|*" --screenshot="*) ;;
+        *) die "unknown command, or no --screenshot FILE: see appload-run help" ;;
+    esac
+    build
+    for name; do :; done
+    dir=$(mktemp -d /tmp/appload-run.XXXXXX)
+    trap 'rm -rf "$dir"' EXIT
+    trap 'exit 1' INT TERM
+    prepare "$name" "$dir"
+    n=$#; while [ "$n" -gt 1 ]; do a=$1; shift; set -- "$@" "$a"; n=$((n - 1)); done; shift
+    run "$dir" "$@"
+    ;;
+esac

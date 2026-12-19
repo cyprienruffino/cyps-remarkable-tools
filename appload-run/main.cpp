@@ -3,6 +3,9 @@
 // Stands in for AppLoad inside xochitl: provides the net.asivery.AppLoad QML
 // module, starts backend/entry with a SOCK_SEQPACKET socket and relays
 // messages between it and the frontend, using the same protocol.
+//
+// With --control SOCKET the app stays open and takes commands, which
+// appload-run --send SOCKET COMMAND... sends.
 
 #include <QCommandLineParser>
 #include <QDir>
@@ -22,9 +25,11 @@
 #include <QTimer>
 
 #include <sys/socket.h>
+#include <sys/time.h>
 #include <sys/un.h>
 #include <unistd.h>
 
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -206,6 +211,149 @@ void Backend::receive()
     }
 }
 
+bool socketAddress(const QByteArray &path, sockaddr_un &address)
+{
+    address = {};
+    address.sun_family = AF_UNIX;
+    if (path.isEmpty() || size_t(path.size()) >= sizeof address.sun_path) {
+        return false;
+    }
+    memcpy(address.sun_path, path.constData(), path.size());
+    return true;
+}
+
+// Points as "X,Y", separated by colons; empty when one of them is invalid
+QList<QPointF> parsePoints(const QString &text)
+{
+    QList<QPointF> points;
+    for (const QString &part : text.split(':')) {
+        const QStringList xy = part.split(',');
+        bool xOk = false, yOk = false;
+        const QPointF point(xy.value(0).toDouble(&xOk), xy.value(1).toDouble(&yOk));
+        if (xy.size() != 2 || !xOk || !yOk) {
+            return {};
+        }
+        points.append(point);
+    }
+    return points;
+}
+
+// A simulated pen stroke, or a click when there's a single point. xochitl
+// delivers the pen as mouse events too.
+void playStroke(QWindow *window, const QList<QPointF> &points)
+{
+    auto at = [](QPointF point) { return point.toPoint(); };
+    QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, at(points.first()));
+    // Interpolate so the app sees a continuous stroke
+    for (int p = 1; p < points.size(); p++) {
+        for (int step = 1; step <= 8; step++) {
+            QTest::mouseMove(window, at(points[p - 1] + (points[p] - points[p - 1]) * step / 8), 5);
+        }
+    }
+    QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, at(points.last()), 5);
+}
+
+// Runs one --control command and returns its answer: "ok", or an error
+QString runCommand(QQuickWindow *window, const QString &command)
+{
+    const QString name = command.section(' ', 0, 0);
+    const QString argument = command.section(' ', 1);
+    if (name == "tap" || name == "stroke") {
+        const QList<QPointF> points = parsePoints(argument);
+        if (points.isEmpty() || (name == "tap" && points.size() != 1)) {
+            return "invalid point: " + argument;
+        }
+        for (const QPointF &point : points) {
+            if (!QRect(QPoint(0, 0), window->size()).contains(point.toPoint())) {
+                return QString("outside the %1x%2 window: %3").arg(window->width()).arg(window->height()).arg(argument);
+            }
+        }
+        playStroke(window, points);
+        // Let the app and its backend react before the next command
+        QTest::qWait(400);
+        return "ok";
+    }
+    if (name == "screenshot") {
+        return window->grabWindow().save(argument) ? "ok" : "can't save " + argument;
+    }
+    if (name == "quit") {
+        QTimer::singleShot(0, qApp, &QCoreApplication::quit);
+        return "ok";
+    }
+    return "unknown command: " + name;
+}
+
+// Listens for --control commands: one packet each, answered by one packet
+bool listenForCommands(const QString &path, QQuickWindow *window)
+{
+    const QByteArray localPath = path.toLocal8Bit();
+    sockaddr_un address;
+    const int listenFd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
+    if (listenFd == -1 || !socketAddress(localPath, address)) {
+        qCritical("appload-run: invalid control socket %s", localPath.constData());
+        return false;
+    }
+    unlink(localPath.constData());
+    if (bind(listenFd, reinterpret_cast<sockaddr *>(&address), sizeof address) != 0 || listen(listenFd, 8) != 0) {
+        qCritical("appload-run: can't listen on %s: %s", localPath.constData(), strerror(errno));
+        return false;
+    }
+    auto *notifier = new QSocketNotifier(listenFd, QSocketNotifier::Read, window);
+    QObject::connect(notifier, &QSocketNotifier::activated, window, [listenFd, window, notifier] {
+        const int fd = accept4(listenFd, nullptr, nullptr, SOCK_CLOEXEC);
+        if (fd == -1) {
+            return;
+        }
+        const timeval timeout = { 2, 0 };
+        setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);
+        // Commands run the event loop: don't start another one meanwhile
+        notifier->setEnabled(false);
+        char buffer[8192];
+        const ssize_t length = recv(fd, buffer, sizeof buffer, 0);
+        if (length > 0) {
+            const QByteArray answer = runCommand(window, QString::fromLocal8Bit(buffer, length)).toLocal8Bit();
+            ::send(fd, answer.constData(), answer.size(), MSG_NOSIGNAL);
+        }
+        close(fd);
+        notifier->setEnabled(true);
+    });
+    return true;
+}
+
+// appload-run --send SOCKET COMMAND...: the other side of --control
+int sendCommand(int argc, char *argv[])
+{
+    if (argc < 4) {
+        fprintf(stderr, "Usage: appload-run --send SOCKET COMMAND...\n");
+        return 1;
+    }
+    QByteArray command = argv[3];
+    for (int i = 4; i < argc; i++) {
+        command += ' ';
+        command += argv[i];
+    }
+    sockaddr_un address;
+    const int fd = socket(AF_UNIX, SOCK_SEQPACKET, 0);
+    if (fd == -1 || !socketAddress(argv[2], address) || connect(fd, reinterpret_cast<sockaddr *>(&address), sizeof address) != 0) {
+        fprintf(stderr, "appload-run: no app is listening on %s\n", argv[2]);
+        return 1;
+    }
+    const timeval timeout = { 30, 0 };
+    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);
+    char answer[8192];
+    const ssize_t length = send(fd, command.constData(), command.size(), MSG_NOSIGNAL) == -1
+        ? -1 : recv(fd, answer, sizeof answer, 0);
+    if (length <= 0) {
+        fprintf(stderr, "appload-run: no answer, the app closed or is stuck\n");
+        return 1;
+    }
+    if (QByteArray(answer, length) != "ok") {
+        fprintf(stderr, "appload-run: %.*s\n", int(length), answer);
+        return 1;
+    }
+    return 0;
+}
+
 QSize parseSize(const QString &size)
 {
     if (size == "move") {
@@ -225,6 +373,9 @@ QSize parseSize(const QString &size)
 
 int main(int argc, char *argv[])
 {
+    if (argc > 1 && strcmp(argv[1], "--send") == 0) {
+        return sendCommand(argc, argv);
+    }
     // Qt logs to journald when it can; keep the app's and our messages in the terminal
     if (qEnvironmentVariableIsEmpty("QT_FORCE_STDERR_LOGGING")) {
         qputenv("QT_FORCE_STDERR_LOGGING", "1");
@@ -246,6 +397,7 @@ int main(int argc, char *argv[])
     parser.addOption({ "delay", "Milliseconds to wait before the taps and screenshot (default 2000).", "ms", "2000" });
     parser.addOption({ "tap", "Click at X,Y before the screenshot; repeatable, 400ms apart.", "x,y" });
     parser.addOption({ "stroke", "Drag through X1,Y1:X2,Y2:... like a pen stroke; repeatable, run after the taps, 400ms apart.", "points" });
+    parser.addOption({ "control", "Take commands on this Unix socket: tap X,Y, stroke X1,Y1:X2,Y2:..., screenshot FILE or quit. Send them with: appload-run --send SOCKET COMMAND...", "socket" });
     parser.process(app);
 
     if (parser.positionalArguments().size() != 1) {
@@ -316,35 +468,20 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    // Simulated clicks and pen strokes, for testing without a tablet. A tap is
-    // a stroke through a single point. xochitl delivers the pen as mouse events too.
+    // Simulated clicks and pen strokes, for testing without a tablet
     QList<QList<QPointF>> strokes;
-    auto parsePoint = [](const QString &text) {
-        const QStringList xy = text.split(',');
-        return QPointF(xy.value(0).toDouble(), xy.value(1).toDouble());
-    };
-    for (const QString &tap : parser.values("tap")) {
-        strokes.append({ parsePoint(tap) });
-    }
-    for (const QString &stroke : parser.values("stroke")) {
-        QList<QPointF> points;
-        for (const QString &point : stroke.split(':')) {
-            points.append(parsePoint(point));
+    for (const QString &text : parser.values("tap") + parser.values("stroke")) {
+        strokes.append(parsePoints(text));
+        if (strokes.last().isEmpty()) {
+            qCritical("appload-run: invalid point in %s", qPrintable(text));
+            delete window;
+            return 1;
         }
-        strokes.append(points);
     }
     const int delay = parser.value("delay").toInt();
     for (int i = 0; i < strokes.size(); i++) {
         QTimer::singleShot(delay + i * 400, window, [window, points = strokes[i]] {
-            auto at = [](QPointF point) { return point.toPoint(); };
-            QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, at(points.first()));
-            // Interpolate so the app sees a continuous stroke
-            for (int p = 1; p < points.size(); p++) {
-                for (int step = 1; step <= 8; step++) {
-                    QTest::mouseMove(window, at(points[p - 1] + (points[p] - points[p - 1]) * step / 8), 5);
-                }
-            }
-            QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, at(points.last()), 5);
+            playStroke(window, points);
         });
     }
 
@@ -356,6 +493,11 @@ int main(int argc, char *argv[])
             }
             QCoreApplication::quit();
         });
+    }
+
+    if (parser.isSet("control") && !listenForCommands(parser.value("control"), window)) {
+        delete window;
+        return 1;
     }
 
     const int result = app.exec();
