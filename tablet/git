@@ -1,0 +1,22 @@
+#!/bin/sh
+# Runs Debian's git and OpenSSH tools from the tablet's own shell, through
+# the `debian` chroot (which needs the git and openssh-client packages), with
+# the tablet's ~/.ssh and ~/.gitconfig. The command is the name this is called
+# as: ssh, scp, sftp, ssh-keygen and ssh-keyscan are links to it.
+# To install, copy them to ~/.local/bin, keeping the links, then:
+#   ln -s /home/root/.ssh /home/root/.gitconfig /home/debian/root/
+# since OpenSSH takes the home directory from /etc/passwd, not from $HOME.
+# The tablet's own ssh and scp (Dropbear) come first on the PATH: alias them.
+# The chroot only shares /home/root: files elsewhere aren't visible.
+cmd=${0##*/}
+case "$cmd:$PWD" in
+    git:/home/root|git:/home/root/*) ;;
+    git:*) echo "git: only works under /home/root (Debian chroot)" >&2; exit 1 ;;
+esac
+set -- "$cmd" "$@"
+# `debian` clears the environment: keep git's own variables
+for v in $(env | sed -n 's/^\(GIT_[A-Z0-9_]*\)=.*/\1/p'); do
+    eval "val=\$$v"
+    set -- "$v=$val" "$@"
+done
+exec /home/root/.local/bin/debian env HOME=/home/root "$@"
