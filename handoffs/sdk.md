@@ -12,6 +12,10 @@ whenever it's limiting; reusable pieces from the apps belong here.
   ssh host (or `RM_HOST=root@10.11.99.1` over USB).
 - [appload-run](../appload-run): runs an AppLoad app on the PC with its real
   backend, with `--tap`, `--screenshot` and `--size pro`.
+- `rm-setup-claude` and `rm-setup-debian`: Claude Code on the tablet (with
+  [tablet/AGENTS.md](../tablet/AGENTS.md) for it), and a Debian chroot to build
+  programs there (`debian make`...). See the README's "Working on the tablet
+  itself"; set up on the Paper Pro, not yet on the Move.
 
 nixpkgs is pinned to nixos-25.11: its glibc must not be newer than the
 tablet's.

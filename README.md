@@ -24,6 +24,7 @@ It provides:
   QML frontends on a PC.
 - `cmake`, `ninja`, `pkg-config` and `python3`.
 - `appload-run`, `rm-deploy`, `rm-logs`, `rm-screenshot` and `rm-input`, below.
+- `rm-setup-claude` and `rm-setup-debian`, to work on the tablet itself, below.
 
 ## Starting an app
 
@@ -208,6 +209,41 @@ They're also available without the dev shell:
 ```sh
 nix run github:cyprienruffino/nix-remarkable-sdk#rm-deploy -- dist/myapp
 ```
+
+## Working on the tablet itself
+
+The tablet is plain aarch64 Linux with glibc (2.43 on OS 3.29), so it can run
+Claude Code and build programs for itself. Two commands set that up over ssh,
+from the PC; both can be run again, to update or repair.
+
+- `rm-setup-claude [VERSION]` installs Claude Code: Anthropic's stock
+  `linux-arm64` build runs as it is (unlike on Android, where it needs a glibc
+  loader and patches). It downloads the latest version or VERSION, checks it
+  against the release's manifest, and copies it to `~/.local/bin/claude`
+  (skipped when the tablet already has it). It also installs
+  [tablet/AGENTS.md](tablet/AGENTS.md) as `~/.claude/AGENTS.md`, imported by
+  `~/.claude/CLAUDE.md`: what the tablet is, where files can go, BusyBox's
+  quirks, how to build programs, and AppLoad. Then log in once, over ssh where
+  copy-paste works: `ssh remarkable`, `claude`, `/login`, and open the URL it
+  gives on any device. The login is kept in `~/.claude`, and works in Yaft
+  too. Without a browser at all, `claude setup-token` on the PC gives a token
+  for `CLAUDE_CODE_OAUTH_TOKEN` on the tablet.
+- `rm-setup-debian [PACKAGE...]` sets up a Debian 13 chroot in `/home/debian`,
+  from Debian's official arm64 image (`DEBIAN_IMAGE` to change it), with a C/C++
+  toolchain by default (`build-essential cmake ninja-build pkg-config git gdb`)
+  or the PACKAGEs given. It installs [tablet/debian](tablet/debian) as the
+  `debian` command: `debian` opens a shell in Debian, `debian CMD` runs one
+  command there. `/home/root` is shared at the same path, and `debian` starts
+  in the current directory: edit outside, build inside, run anywhere. Programs
+  built there run on the tablet outside the chroot, since Debian's glibc
+  (2.41) is older than the tablet's; the command checks that. GCC 14
+  compiles a small C++ file in a few seconds on the Cortex-A53: big projects
+  are better cross-compiled on the PC.
+
+Nothing touches the read-only system: `/home` survives firmware updates, and
+the chroot's mounts are redone by `debian` after a reboot. To remove it all:
+reboot, then delete `/home/debian`, `~/.local/bin/debian`,
+`~/.local/bin/claude` and `~/.claude`.
 
 ## Handoffs
 
