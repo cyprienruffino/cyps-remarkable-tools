@@ -107,7 +107,9 @@
         rm-setup-debian = pkgs.writeShellApplication {
           name = "rm-setup-debian";
           runtimeInputs = [ pkgs.openssh pkgs.go-containerregistry ];
-          text = builtins.replaceStrings [ "@debianLauncher@" ] [ "${./tablet/debian}" ]
+          text = builtins.replaceStrings
+            [ "@debianLauncher@" "@gitWrapper@" ]
+            [ "${./tablet/debian}" "${./tablet/git}" ]
             (builtins.readFile ./scripts/rm-setup-debian.sh);
           excludeShellChecks = [ "SC2016" "SC2029" "SC2088" ];
         };

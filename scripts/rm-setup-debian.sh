@@ -1,22 +1,26 @@
 # Sets up a Debian chroot on the tablet, to build programs on the tablet
-# itself, and the `debian` command that enters it.
+# itself, the `debian` command that enters it, and git and OpenSSH from it.
 #   rm-setup-debian [PACKAGE...]
 # Unpacks Debian's official arm64 image (DEBIAN_IMAGE, default
 # docker.io/library/debian:trixie) into /home/debian, unless it's there
 # already, then installs PACKAGEs with apt (by default a C/C++ toolchain:
-# build-essential, cmake, ninja-build, pkg-config, git, gdb). Programs built
-# in it run on the tablet itself, as long as Debian's glibc is no newer than
-# the tablet's: trixie has 2.41, reMarkable OS 3.29 has 2.43.
-# Everything is in /home/debian and ~/.local/bin/debian: removing them (after
-# a reboot, which drops the chroot's mounts) removes it all.
+# build-essential, cmake, ninja-build, pkg-config, git, openssh-client, gdb).
+# Programs built in it run on the tablet itself, as long as Debian's glibc is
+# no newer than the tablet's: trixie has 2.41, reMarkable OS 3.29 has 2.43.
+# Also makes Debian's git, and its ssh, scp, sftp, ssh-keygen and ssh-keyscan
+# when openssh-client is installed, commands of the tablet's own shell.
+# Everything is in /home/debian and ~/.local/bin, but for the ssh and scp
+# aliases in ~/.bashrc: removing them (after a reboot, which drops the
+# chroot's mounts) removes it all.
 # RM_HOST picks the ssh host (default: remarkable).
 
 host="${RM_HOST:-remarkable}"
 image="${DEBIAN_IMAGE:-docker.io/library/debian:trixie}"
 launcher="@debianLauncher@"
+wrapper="@gitWrapper@"
 packages=("$@")
 if [ ${#packages[@]} -eq 0 ]; then
-    packages=(build-essential cmake ninja-build pkg-config git ca-certificates gdb file)
+    packages=(build-essential cmake ninja-build pkg-config git openssh-client ca-certificates gdb file)
 fi
 
 ssh "$host" 'mkdir -p ~/.local/bin'
@@ -45,6 +49,32 @@ ssh "$host" 'set -e
 echo "Installing ${packages[*]}"
 ssh "$host" "~/.local/bin/debian sh -c 'export DEBIAN_FRONTEND=noninteractive
     apt-get update -qq && apt-get install -y -qq --no-install-recommends ${packages[*]} && apt-get clean'"
+
+# Debian's git and OpenSSH in the tablet's shell: one wrapper, which runs the
+# command it's called as
+scp -q "$wrapper" "$host:.local/bin/debian-git.new"
+ssh "$host" 'set -e
+    cd ~/.local/bin
+    chmod 755 debian-git.new
+    mv debian-git.new git
+    for c in ssh scp sftp ssh-keygen ssh-keyscan; do
+        if [ -x "/home/debian/usr/bin/$c" ]; then ln -sf git "$c"; fi
+    done
+    # OpenSSH takes the home directory from /etc/passwd: /root in Debian
+    mkdir -p -m 700 ~/.ssh
+    for f in .ssh .gitconfig; do
+        if [ -e "/home/debian/root/$f" ] && [ ! -L "/home/debian/root/$f" ]; then
+            echo "Warning: /home/debian/root/$f is not a link to ~/$f, left as it is" >&2
+        else
+            ln -sfn "/home/root/$f" "/home/debian/root/$f"
+        fi
+    done
+    # Dropbear has its own ssh and scp, first on the PATH
+    for c in ssh scp; do
+        if [ -x "/home/debian/usr/bin/$c" ] && ! grep -q "^alias $c=" ~/.bashrc 2>/dev/null; then
+            echo "alias $c=/home/root/.local/bin/$c" >> ~/.bashrc
+        fi
+    done'
 
 ssh "$host" 'du -sh /home/debian; ~/.local/bin/debian sh -c "gcc --version 2>/dev/null | head -n 1"'
 echo "Done: run debian on $host for a shell, or debian CMD to run one command"
