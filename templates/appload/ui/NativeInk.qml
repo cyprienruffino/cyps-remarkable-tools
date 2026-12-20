@@ -1,5 +1,5 @@
 // Writing with the pen at native speed, using xochitl's own pen pipeline: the
-// ink appears as fast as in a notebook. Needs the rm-sdk xovi extension.
+// ink appears as fast as in a notebook. Needs the xochitl-helpers xovi extension.
 //
 // xochitl draws strokes while they're written but doesn't give them to apps,
 // so finished strokes come from the app's backend, which records them from
@@ -20,7 +20,7 @@
 // Without the extension (or xochitl's pen types), the pen reaches the app as
 // a mouse and the fallback draws: the app must then drop the backend's
 // strokes, or each would be drawn twice. Apps check once whether `import
-// RmSdk` works, as the template's main.qml shows in a comment.
+// XochitlHelpers` works: see xochitl-helpers' README.
 import QtQuick
 
 Item {
@@ -188,7 +188,7 @@ Item {
             nativeHandler.lineThickness = ink.nativeLineThickness
             // xochitl's default eraser trace (2.4) roughly matches a 14 pixel radius
             nativeHandler.eraserThickness = 2.4 * eraserRadius / 14
-            const transforms = Qt.createQmlObject("import RmSdk; import QtQml; QtObject { function identity() { return Transforms.identity() } }", ink)
+            const transforms = Qt.createQmlObject("import XochitlHelpers; import QtQml; QtObject { function identity() { return Transforms.identity() } }", ink)
             nativeSurface = Qt.createQmlObject("import com.remarkable; PenInputSurface {}", ink)
             nativeSurface.parent = penInputOwner
             nativeSurface.z = 100000

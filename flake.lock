@@ -18,7 +18,24 @@
     },
     "root": {
       "inputs": {
-        "nixpkgs": "nixpkgs"
+        "nixpkgs": "nixpkgs",
+        "xochitl-helpers": "xochitl-helpers"
+      }
+    },
+    "xochitl-helpers": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797779771,
+        "narHash": "sha256-UvlyKXX37iUrruWWGNjXRiBGCZ/jsaaoSiwtIzmlsr0=",
+        "owner": "cyprienruffino",
+        "repo": "xochitl-helpers",
+        "rev": "181e135d803defd3ea54b462b13c2dccf195f8c1",
+        "type": "github"
+      },
+      "original": {
+        "owner": "cyprienruffino",
+        "repo": "xochitl-helpers",
+        "type": "github"
       }
     }
   },

@@ -1,4 +1,4 @@
-// Stand-in for the rm-sdk xovi extension's Transforms, which gives QML real
+// Stand-in for the xochitl-helpers xovi extension's Transforms, which gives QML real
 // QTransform values on the tablet. On a PC, plain objects with the same values.
 pragma Singleton
 import QtQuick

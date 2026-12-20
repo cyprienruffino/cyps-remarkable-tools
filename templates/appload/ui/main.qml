@@ -12,13 +12,13 @@ Rectangle {
     readonly property int msgShouted: 101
 
     // With NativeInk and the backend's pen strokes (backend/pen_strokes.h):
-    // whether xochitl's native ink works here. It needs the SDK's rm-sdk xovi
+    // whether xochitl's native ink works here. It needs the xochitl-helpers xovi
     // extension; without it NativeInk lets the pen draw as a mouse, and the
     // backend's strokes must be dropped, or each is drawn twice.
     //
     // readonly property bool nativeInk: {
     //     try {
-    //         Qt.createQmlObject("import RmSdk; import QtQml; QtObject {}", root).destroy()
+    //         Qt.createQmlObject("import XochitlHelpers; import QtQml; QtObject {}", root).destroy()
     //         return true
     //     } catch (error) {
     //         return false

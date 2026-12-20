@@ -4,57 +4,21 @@
   # Binaries link against this nixpkgs' glibc, which must not be newer than the
   # device's: 25.11 has glibc 2.40, reMarkable OS 3.29 has 2.43.
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
+  # What runs on the tablet (rm-input's device program among it)
+  inputs.xochitl-helpers = { url = "github:cyprienruffino/xochitl-helpers"; flake = false; };
 
-  outputs = { self, nixpkgs }:
+  outputs = { self, nixpkgs, xochitl-helpers }:
     let
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
       packages = forAllSystems (pkgs: rec {
-        # rm-sdk, a xovi extension adding helpers to xochitl's QML. Built against
-        # the host's Qt headers, which match the tablet's Qt version; its Qt
-        # symbols resolve against the Qt xochitl has loaded.
-        rm-sdk-extension = pkgs.pkgsCross.aarch64-multiplatform.stdenv.mkDerivation {
-          pname = "rm-sdk-extension";
-          version = "0.4.0";
-          src = ./xovi/rm-sdk;
-          # Don't embed Nix store library paths
-          NIX_DONT_SET_RPATH_aarch64_unknown_linux_gnu = 1;
-          NIX_NO_SELF_RPATH = 1;
-          buildPhase =
-            let
-              qtbase = pkgs.qt6.qtbase;
-              qtdeclarative = pkgs.qt6.qtdeclarative;
-              includes = builtins.concatStringsSep " " (map (dir: "-I${dir}") [
-                "${qtbase}/include" "${qtbase}/include/QtCore" "${qtbase}/include/QtGui"
-                "${qtdeclarative}/include" "${qtdeclarative}/include/QtQml"
-              ]);
-            in
-            ''
-              for header in *.h; do
-                ${qtbase}/libexec/moc "$header" -o "moc_''${header%.h}.cpp"
-              done
-              $CXX -std=c++17 -O2 -fPIC -shared -DQT_NO_DEBUG ${includes} \
-                -o rm-sdk.so main.cpp moc_*.cpp xovi-meta.cpp
-
-              # Qt symbols are left undefined on purpose, but undefined symbols
-              # of our own classes (e.g. from a header moc didn't process) would
-              # only fail when xochitl loads the extension, crashing it. Done
-              # here, since check phases don't run when cross-compiling.
-              if $NM -D -C --undefined-only rm-sdk.so | grep -E "vtable for [A-PR-Za-z][A-Za-z0-9_]*$| [A-PR-Za-z][A-Za-z0-9_]*::staticMetaObject$"; then
-                echo "Undefined symbols of the extension's own classes" >&2
-                exit 1
-              fi
-            '';
-          installPhase = "install -Dm644 rm-sdk.so $out/rm-sdk.so";
-        };
-
         # The device side of rm-input, static so it doesn't depend on the tablet's libraries
         rm-input-device = pkgs.pkgsCross.aarch64-multiplatform.stdenv.mkDerivation {
           pname = "rm-input-device";
           version = "0.1.0";
-          src = ./rm-input;
+          src = "${xochitl-helpers}/rm-input";
           buildInputs = [ pkgs.pkgsCross.aarch64-multiplatform.glibc.static ];
           buildPhase = "$CC -O2 -static -Wall -o rm-input rm-input.c";
           installPhase = "install -Dm755 rm-input $out/bin/rm-input";

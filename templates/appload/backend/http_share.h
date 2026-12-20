@@ -1,6 +1,6 @@
 // Sharing an app's files over Wi-Fi: a small HTTP server, for a page to
 // browse them and download them, one by one or all in a zip (Zip below).
-// From nix-remarkable-sdk (templates/appload/backend/http_share.h).
+// From xochitl-helpers (backend/http_share.h).
 //
 // Plain sockets, no Qt: the backend polls fd() with AppLoad's socket, and
 // calls accept() when it's readable; each request is answered at once, by
