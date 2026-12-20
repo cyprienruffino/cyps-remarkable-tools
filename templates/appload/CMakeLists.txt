@@ -10,13 +10,20 @@ endif()
 # The backend, started by AppLoad as backend/entry
 add_executable(entry backend/main.cpp)
 target_include_directories(entry PRIVATE backend)
+# The helpers' headers (appload.h, pen_strokes.h, http_share.h): the
+# xochitl-helpers submodule
+if(NOT EXISTS ${CMAKE_SOURCE_DIR}/xochitl-helpers/CMakeLists.txt)
+    message(FATAL_ERROR "xochitl-helpers is missing: git submodule add https://github.com/cyprienruffino/xochitl-helpers.git (or git submodule update --init)")
+endif()
+add_subdirectory(xochitl-helpers)
+target_link_libraries(entry PRIVATE XochitlHelpers::backend)
 
 # The frontend, packed into resources.rcc
 if(NOT RCC_EXECUTABLE AND DEFINED ENV{RCC_EXECUTABLE})
     set(RCC_EXECUTABLE $ENV{RCC_EXECUTABLE})
 endif()
 find_program(RCC_EXECUTABLE NAMES rcc REQUIRED)
-file(GLOB_RECURSE QML_FILES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/ui/*)
+file(GLOB_RECURSE QML_FILES CONFIGURE_DEPENDS ${CMAKE_SOURCE_DIR}/ui/* ${CMAKE_SOURCE_DIR}/xochitl-helpers/qml/*)
 add_custom_command(
     OUTPUT ${CMAKE_BINARY_DIR}/resources.rcc
     COMMAND ${RCC_EXECUTABLE} --binary -o ${CMAKE_BINARY_DIR}/resources.rcc ${CMAKE_SOURCE_DIR}/application.qrc

@@ -4,11 +4,21 @@ An [AppLoad](https://github.com/asivery/rm-appload) application for the reMarkab
 
 - `ui/`: the QML frontend, loaded by AppLoad inside xochitl
 - `backend/`: the backend process, talking to the frontend over AppLoad's
-  socket through `backend/appload.h`
+  socket through `appload.h`
+- `xochitl-helpers/`: [xochitl-helpers](https://github.com/cyprienruffino/xochitl-helpers),
+  a git submodule: AppLoad's protocol (`appload.h`), native ink
+  (`NativeInk.qml`, `pen_strokes.h`), importing files (`Library.qml`) and
+  sharing over Wi-Fi (`http_share.h`)
 
 To rename it, change `myapp` in `manifest.json`, `ui/main.qml` and `CMakeLists.txt`.
 
 ## Building
+
+First, once, add the helpers (a template can't bring a submodule):
+
+```sh
+git init && git submodule add https://github.com/cyprienruffino/xochitl-helpers.git
+```
 
 In `nix develop`:
 

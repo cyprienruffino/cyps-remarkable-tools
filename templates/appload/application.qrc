@@ -1,7 +1,7 @@
 <RCC>
     <qresource>
         <file>ui/main.qml</file>
-        <file>ui/NativeInk.qml</file>
-        <file>ui/Library.qml</file>
+        <file alias="ui/NativeInk.qml">xochitl-helpers/qml/NativeInk.qml</file>
+        <file alias="ui/Library.qml">xochitl-helpers/qml/Library.qml</file>
     </qresource>
 </RCC>
