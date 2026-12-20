@@ -7,7 +7,7 @@ Enabled by a Nix flake
 ## Installing on NixOS
 
 The tools (`appload-run`, `rm-deploy`, `rm-deploy-extension`, `rm-logs`,
-`rm-screenshot`, `rm-input`, `rm-setup-claude`, `rm-setup-debian`), all
+`rm-screenshot`, `rm-input`, `rm-setup-claude`), all
 described below, are one package, `remarkable-tools`. In your NixOS flake:
 
 ```nix
@@ -42,7 +42,7 @@ It provides:
   QML frontends on a PC.
 - `cmake`, `ninja`, `pkg-config` and `python3`.
 - `appload-run`, `rm-deploy`, `rm-logs`, `rm-screenshot` and `rm-input`, below.
-- `rm-setup-claude` and `rm-setup-debian`, to work on the tablet itself, below.
+- `rm-setup-claude`, to work on the tablet itself, below.
 
 ## Starting an app
 
@@ -81,8 +81,8 @@ can depend on what the last one did: `appload-run --send SOCKET tap 477,890`,
 On the tablet itself, [tablet/appload-run](tablet/appload-run) wraps all this
 to test QML apps off-screen, e.g. from a Claude Code session: see "Testing
 AppLoad apps" in [tablet/AGENTS.md](tablet/AGENTS.md). It needs a checkout of
-this repo on the tablet and, in Debian, `qt6-base-dev` and
-`qt6-declarative-dev`. From the checkout, install it with
+this repo on the tablet, and Nix there ([reNix](https://github.com/cyprienruffino/reNix)):
+it builds `appload-run` with the flake when the checkout changes. From the checkout, install it with
 `ln -s "$PWD/tablet/appload-run" ~/.local/bin/`.
 
 To use it from a project's own flake, take
@@ -166,29 +166,12 @@ from the PC; both can be run again, to update or repair.
   gives on any device. The login is kept in `~/.claude`, and works in reTerm
   too. Without a browser at all, `claude setup-token` on the PC gives a token
   for `CLAUDE_CODE_OAUTH_TOKEN` on the tablet.
-- `rm-setup-debian [PACKAGE...]` sets up a Debian 13 chroot in `/home/debian`,
-  from Debian's official arm64 image (`DEBIAN_IMAGE` to change it), with a C/C++
-  toolchain by default (`build-essential cmake ninja-build pkg-config git
-  openssh-client gdb`) or the PACKAGEs given. It installs
-  [tablet/debian](tablet/debian) as the `debian` command: `debian` opens a shell
-  in Debian, `debian CMD` runs one
-  command there. `/home/root` is shared at the same path, and `debian` starts
-  in the current directory: edit outside, build inside, run anywhere. Programs
-  built there run on the tablet outside the chroot, since Debian's glibc
-  (2.41) is older than the tablet's; the command checks that. GCC 14
-  compiles a small C++ file in a few seconds on the Cortex-A53: big projects
-  are better cross-compiled on the PC.
+- Git, OpenSSH and a C/C++ toolchain on the tablet come from Nix, with
+  [reNix](https://github.com/cyprienruffino/reNix): `home.packages` in the
+  tablet's home-manager configuration. (They came from a Debian chroot,
+  `rm-setup-debian`, until 2026-12-20.)
 
-  It also installs [tablet/git](tablet/git), which runs Debian's `git`, `ssh`,
-  `scp`, `sftp`, `ssh-keygen` and `ssh-keyscan` from the tablet's own shell,
-  with its `~/.ssh` and `~/.gitconfig`. They only see files under
-  `/home/root`. Aliases in `~/.bashrc` put `ssh` and `scp` before Dropbear's.
-
-Nothing touches the read-only system: `/home` survives firmware updates, and
-the chroot's mounts are redone by `debian` after a reboot. To remove it all:
-reboot, then delete `/home/debian`, `~/.local/bin/debian`, the `git`, `ssh`,
-`scp`, `sftp`, `ssh-keygen` and `ssh-keyscan` next to it, their aliases in
-`~/.bashrc`, `~/.local/bin/claude` and `~/.claude`.
+To remove Claude Code: delete `~/.local/bin/claude` and `~/.claude`.
 
 ## Handoffs
 

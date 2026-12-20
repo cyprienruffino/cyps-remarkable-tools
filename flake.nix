@@ -18,7 +18,6 @@
         "rm-screenshot"
         "rm-input"
         "rm-setup-claude"
-        "rm-setup-debian"
       ];
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
@@ -84,16 +83,6 @@
           text = builtins.replaceStrings [ "@agentsMd@" ] [ "${./tablet/AGENTS.md}" ]
             (builtins.readFile ./scripts/rm-setup-claude.sh);
           # The remote scripts are quoted for the tablet's shell on purpose
-          excludeShellChecks = [ "SC2016" "SC2029" "SC2088" ];
-        };
-        # A Debian chroot on the tablet, to build programs there
-        rm-setup-debian = pkgs.writeShellApplication {
-          name = "rm-setup-debian";
-          runtimeInputs = [ pkgs.openssh pkgs.go-containerregistry ];
-          text = builtins.replaceStrings
-            [ "@debianLauncher@" "@gitWrapper@" ]
-            [ "${./tablet/debian}" "${./tablet/git}" ]
-            (builtins.readFile ./scripts/rm-setup-debian.sh);
           excludeShellChecks = [ "SC2016" "SC2029" "SC2088" ];
         };
         rm-logs = pkgs.writeShellApplication {

@@ -12,12 +12,12 @@
 # APP is an app's directory, or the name of an installed one. The app runs
 # from a copy, with an empty temporary home directory: the user's data is
 # neither seen nor changed.
-# Builds ../appload-run (or $APPLOAD_RUN_SRC) in the Debian chroot when it
-# changed. Needs qt6-base-dev and qt6-declarative-dev there.
+# Builds the checkout's appload-run (APPLOAD_RUN_SRC, default: ../appload-run)
+# with Nix when it changed: the flake's package, with nixpkgs' Qt.
 set -e
 src=${APPLOAD_RUN_SRC:-$(dirname "$(readlink -f "$0")")/../appload-run}
 cache=/home/root/.cache/appload-run
-bin=$cache/install/bin/appload-run
+bin=$cache/result/bin/appload-run
 session=/tmp/appload-run
 
 die() { echo "appload-run: $*" >&2; exit 1; }
@@ -29,15 +29,12 @@ build() {
         [ -z "$(find "$src" -newer "$cache/source")" ]; then
         return
     fi
-    case "$src" in /home/root/*) ;; *) die "$src must be under /home/root, to build it in Debian" ;; esac
-    [ -d /home/debian/usr/lib/aarch64-linux-gnu/cmake/Qt6Quick ] ||
-        die "Qt is missing in Debian, run: debian apt install qt6-base-dev qt6-declarative-dev"
-    echo "Building appload-run (about a minute)" >&2
+    command -v nix >/dev/null || die "Nix is needed to build it (reNix)"
+    echo "Building appload-run with Nix (a few minutes the first time)" >&2
     mkdir -p "$cache"
     # Dated from before the build, in case the source changes during it
     echo "$src" > "$cache/source.new"
-    if ! (cd "$cache" && debian cmake -S "$src" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-        -DCMAKE_INSTALL_PREFIX="$cache/install" && debian ninja -C build install) > "$cache/build.log" 2>&1; then
+    if ! nix build -o "$cache/result" "path:$src/..#appload-run" > "$cache/build.log" 2>&1; then
         tail -n 30 "$cache/build.log" >&2
         die "the build failed, see $cache/build.log"
     fi

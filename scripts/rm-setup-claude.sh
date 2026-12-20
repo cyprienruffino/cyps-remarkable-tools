@@ -56,7 +56,7 @@ ssh "$host" 'mkdir -p ~/.claude'
 scp -q "$agents" "$host:.claude/AGENTS.md"
 ssh "$host" 'set -e
     grep -qx "@AGENTS.md" ~/.claude/CLAUDE.md 2>/dev/null || echo "@AGENTS.md" >> ~/.claude/CLAUDE.md
-    # The PATH of login shells, for claude and debian
+    # The PATH of login shells, for claude
     grep -q "\.local/bin" ~/.profile 2>/dev/null || echo "export PATH=\$PATH:/home/root/.local/bin" >> ~/.profile
     ~/.local/bin/claude --version'
 

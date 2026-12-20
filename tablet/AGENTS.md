@@ -14,7 +14,7 @@ reTerm, a terminal on the tablet's e-ink screen.
 - `/bin/sh` is bash. The everyday commands (`ls`, `head`, `grep`, `ps`...)
   are BusyBox's: they take fewer options than GNU's (`head -n 5`, not
   `head -5`), and there's no `ldd` (use `/lib/ld-linux-aarch64.so.1 --list`).
-  For GNU tools, use the Debian chroot below.
+  GNU tools come from Nix, below.
 
 ## Where things can go
 
@@ -23,26 +23,25 @@ reTerm, a terminal on the tablet's e-ink screen.
   (~1 GB of RAM).
 - `/home` (encrypted, ~45 GB) is the only persistent, writable place: work in
   `/home/root`. Firmware updates replace the system, not `/home`.
-- `~/.local/bin` is on the PATH (`claude`, `debian`, `rm-input` live there).
+- `~/.local/bin` is on the PATH (`claude`, `rm-input` live there), and so is
+  `~/.nix-profile/bin`, Nix's programs.
 - Don't remount `/` read-write or change the system unless the user asks:
   it's the reMarkable's own, and an update overwrites it anyway.
 
-## Building programs: the Debian chroot
+## Building programs: Nix
 
-`/home/debian` holds a Debian 13 (arm64) with GCC, CMake, Ninja, make,
-pkg-config, git and gdb; `apt install` adds more.
+Nix (reNix) is installed, with the user's home-manager configuration: GCC,
+make, CMake, Ninja, pkg-config, gdb, git and OpenSSH are on the PATH, from
+`~/.nix-profile`. The configuration lives on the user's PC: to add a
+program for good, ask them; for a one-off, `nix shell nixpkgs#PACKAGE`.
 
-- `debian` opens a shell in it; `debian CMD ARGS...` runs one command there,
-  e.g. `debian cmake -B build -G Ninja && debian ninja -C build`.
-- `/home/root` is shared at the same path, and `debian` starts in the current
-  directory when it's under it: edit and run outside, build inside.
-- Programs built there run on the tablet itself, outside the chroot: Debian's
-  glibc (2.41) is older than the tablet's. They can use the libraries both
-  have (libc, libstdc++, libm, pthread...). Libraries only Debian has must be
-  linked statically or shipped next to the program; the tablet's own Qt 6.10
-  differs from Debian's Qt 6.8.
-- Debian's GCC targets ARMv8.0 by default, which suits the Cortex-A53. Don't
-  pass `-march`/`-mcpu` for newer cores (`armv8.2-a`, `native` on a PC...):
+- Programs built with Nix's GCC link against Nix's glibc and libraries, in
+  `/nix/store`: they run on this tablet, as long as Nix's store is there.
+  For a binary that runs on the tablet's own libraries (or on another
+  tablet), link statically, or ask the user to cross-compile it on the PC.
+  xochitl's extensions must use the tablet's Qt 6.10: not Nix's.
+- GCC targets ARMv8.0 by default, which suits the Cortex-A53. Don't pass
+  `-march`/`-mcpu` for newer cores (`armv8.2-a`, `native` on a PC...):
   those programs crash with "Illegal instruction".
 - Builds are slow on these cores: a small C++ file takes a few seconds; big
   projects are better cross-compiled on the user's PC.
