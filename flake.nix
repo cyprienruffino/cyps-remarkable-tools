@@ -9,11 +9,30 @@
 
   outputs = { self, nixpkgs, xochitl-helpers }:
     let
+      # The tools that run on the PC
+      toolNames = [
+        "appload-run"
+        "rm-deploy"
+        "rm-deploy-extension"
+        "rm-logs"
+        "rm-screenshot"
+        "rm-input"
+        "rm-setup-claude"
+        "rm-setup-debian"
+      ];
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
-      packages = forAllSystems (pkgs: rec {
+      packages = forAllSystems (pkgs: let tools = self.packages.${pkgs.stdenv.hostPlatform.system}; in rec {
+        # Every tool that runs on the PC, in one package
+        default = remarkable-tools;
+        remarkable-tools = pkgs.symlinkJoin {
+          name = "remarkable-tools";
+          paths = map (name: tools.${name}) toolNames;
+          meta.description = "Tools, on a PC, for developing apps for the reMarkable Paper Pro family";
+        };
+
         # The device side of rm-input, static so it doesn't depend on the tablet's libraries
         rm-input-device = pkgs.pkgsCross.aarch64-multiplatform.stdenv.mkDerivation {
           pname = "rm-input-device";
@@ -85,6 +104,27 @@
         };
       });
 
+      # remarkable-tools and each tool, in pkgs
+      overlays.default = final: _: {
+        remarkable-tools = self.packages.${final.stdenv.hostPlatform.system}.remarkable-tools;
+      } // nixpkgs.lib.genAttrs toolNames (name: self.packages.${final.stdenv.hostPlatform.system}.${name});
+
+      # For a NixOS configuration: programs.remarkable-tools.enable = true;
+      nixosModules.default = { config, lib, pkgs, ... }: {
+        options.programs.remarkable-tools = {
+          enable = lib.mkEnableOption "the tools for developing reMarkable apps";
+          package = lib.mkOption {
+            type = lib.types.package;
+            default = self.packages.${pkgs.stdenv.hostPlatform.system}.remarkable-tools;
+            defaultText = lib.literalMD "this flake's remarkable-tools";
+            description = "The tools, as one package";
+          };
+        };
+        config = lib.mkIf config.programs.remarkable-tools.enable {
+          environment.systemPackages = [ config.programs.remarkable-tools.package ];
+        };
+      };
+
       templates.appload = {
         path = ./templates/appload;
         description = "AppLoad application with a QML frontend and a C++ backend";
@@ -106,14 +146,7 @@
               # rcc, qml and qmltestrunner, for AppLoad frontends
               pkgs.qt6.qtbase
               pkgs.qt6.qtdeclarative
-              self.packages.${pkgs.stdenv.hostPlatform.system}.appload-run
-              self.packages.${pkgs.stdenv.hostPlatform.system}.rm-deploy
-              self.packages.${pkgs.stdenv.hostPlatform.system}.rm-logs
-              self.packages.${pkgs.stdenv.hostPlatform.system}.rm-screenshot
-              self.packages.${pkgs.stdenv.hostPlatform.system}.rm-input
-              self.packages.${pkgs.stdenv.hostPlatform.system}.rm-deploy-extension
-              self.packages.${pkgs.stdenv.hostPlatform.system}.rm-setup-claude
-              self.packages.${pkgs.stdenv.hostPlatform.system}.rm-setup-debian
+              self.packages.${pkgs.stdenv.hostPlatform.system}.remarkable-tools
             ];
 
             RM_TOOLCHAIN_FILE = "${self}/cmake/aarch64-remarkable.cmake";

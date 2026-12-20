@@ -4,6 +4,24 @@ Tools, on a PC, for developing apps for the reMarkable Paper Pro family (Paper P
 Paper Pro Move), mainly [AppLoad](https://github.com/asivery/rm-appload) apps.
 Enabled by a Nix flake
 
+## Installing on NixOS
+
+The tools (`appload-run`, `rm-deploy`, `rm-deploy-extension`, `rm-logs`,
+`rm-screenshot`, `rm-input`, `rm-setup-claude`, `rm-setup-debian`), all
+described below, are one package, `remarkable-tools`. In your NixOS flake:
+
+```nix
+inputs.remarkable-tools.url = "github:cyprienruffino/cyps-remarkable-tools";
+
+# in nixosSystem's modules:
+remarkable-tools.nixosModules.default
+{ programs.remarkable-tools.enable = true; }
+```
+
+Or with the overlay (`remarkable-tools.overlays.default`), as
+`pkgs.remarkable-tools` or each tool by name. To try them without
+installing: `nix shell github:cyprienruffino/cyps-remarkable-tools`.
+
 ## Dev shell
 
 ```sh
