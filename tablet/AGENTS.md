@@ -72,7 +72,7 @@ There is no X11 or Wayland: graphical apps go through AppLoad (below).
 `appload-run` runs a QML app (one with a `manifest.json` and `resources.rcc`)
 off-screen, with its real backend: nothing shows on the tablet's screen. APP
 is an app's directory, or the name of an installed one. If the command is
-missing, it's `tablet/appload-run` in a checkout of cyps-remarkable-tools.
+missing, ask the user: it comes with their home-manager configuration.
 
     appload-run start APP            # opens it, and keeps it open
     appload-run shot /tmp/shot.png   # then look at the picture

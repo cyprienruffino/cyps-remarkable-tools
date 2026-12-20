@@ -80,10 +80,14 @@ can depend on what the last one did: `appload-run --send SOCKET tap 477,890`,
 
 On the tablet itself, [tablet/appload-run](tablet/appload-run) wraps all this
 to test QML apps off-screen, e.g. from a Claude Code session: see "Testing
-AppLoad apps" in [tablet/AGENTS.md](tablet/AGENTS.md). It needs a checkout of
-this repo on the tablet, and Nix there ([reNix](https://github.com/cyprienruffino/reNix)):
-it builds `appload-run` with the flake when the checkout changes. From the checkout, install it with
-`ln -s "$PWD/tablet/appload-run" ~/.local/bin/`.
+AppLoad apps" in [tablet/AGENTS.md](tablet/AGENTS.md). It's installed with
+[reNix](https://github.com/cyprienruffino/reNix), which caches it: in the
+tablet's home-manager configuration, with this flake as `remarkable-tools`,
+
+```nix
+remarkable.packages = remarkable-tools.renixPackages;
+home.packages = [ config.remarkable.packages.appload-run.package ];
+```
 
 To use it from a project's own flake, take
 `inputs.remarkable-sdk.devShells.${system}.default`.

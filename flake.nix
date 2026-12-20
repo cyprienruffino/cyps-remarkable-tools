@@ -54,14 +54,7 @@
           text = builtins.replaceStrings [ "@rmInputDevice@" ] [ "${rm-input-device}" ] (builtins.readFile ./scripts/rm-input.sh);
           excludeShellChecks = [ "SC2029" ];
         };
-        appload-run = pkgs.stdenv.mkDerivation {
-          pname = "appload-run";
-          version = "0.1.0";
-          src = ./appload-run;
-          nativeBuildInputs = [ pkgs.cmake pkgs.ninja pkgs.qt6.wrapQtAppsHook ];
-          buildInputs = [ pkgs.qt6.qtbase pkgs.qt6.qtdeclarative ];
-          meta.mainProgram = "appload-run";
-        };
+        appload-run = pkgs.callPackage ./appload-run/package.nix { };
         rm-deploy = pkgs.writeShellApplication {
           name = "rm-deploy";
           runtimeInputs = [ pkgs.openssh pkgs.gnutar ];
@@ -92,6 +85,12 @@
           excludeShellChecks = [ "SC2029" ];
         };
       });
+
+      # For reNix (remarkable.packages entries): appload-run on the tablet,
+      # which reNix's CI caches. In a tablet's home-manager configuration:
+      #   remarkable.packages = remarkable-tools.renixPackages;
+      #   home.packages = [ config.remarkable.packages.appload-run.package ];
+      renixPackages.appload-run.recipe = ./tablet/package.nix;
 
       # remarkable-tools and each tool, in pkgs
       overlays.default = final: _: {
