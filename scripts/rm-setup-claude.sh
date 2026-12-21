@@ -1,16 +1,13 @@
-# Installs Claude Code on the tablet, and tells it about the tablet.
+# Installs Claude Code on the tablet.
 #   rm-setup-claude [VERSION]
 # Downloads Anthropic's linux-arm64 build (the latest, or VERSION), checks it
 # against the release's manifest, and copies it to ~/.local/bin/claude: the
-# stock binary runs as it is on the Paper Pro family's glibc. Also installs
-# AGENTS.md (what the tablet is, where to work, how to build programs) as
-# ~/.claude/AGENTS.md, imported by ~/.claude/CLAUDE.md.
+# stock binary runs as it is on the Paper Pro family's glibc.
 # Then log in over ssh, where copy-paste works: run claude, then /login.
 # RM_HOST picks the ssh host (default: remarkable).
 
 host="${RM_HOST:-remarkable}"
 base=https://downloads.claude.ai/claude-code-releases
-agents="@agentsMd@"
 
 version="${1:-$(curl -fsSL "$base/latest")}"
 if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -50,12 +47,7 @@ else
     ssh "$host" 'chmod +x ~/.local/bin/claude.new && mv ~/.local/bin/claude.new ~/.local/bin/claude'
 fi
 
-# AGENTS.md, imported by CLAUDE.md (Claude Code reads CLAUDE.md files); a
-# CLAUDE.md of the user's own keeps its content.
-ssh "$host" 'mkdir -p ~/.claude'
-scp -q "$agents" "$host:.claude/AGENTS.md"
 ssh "$host" 'set -e
-    grep -qx "@AGENTS.md" ~/.claude/CLAUDE.md 2>/dev/null || echo "@AGENTS.md" >> ~/.claude/CLAUDE.md
     # The PATH of login shells, for claude
     grep -q "\.local/bin" ~/.profile 2>/dev/null || echo "export PATH=\$PATH:/home/root/.local/bin" >> ~/.profile
     ~/.local/bin/claude --version'

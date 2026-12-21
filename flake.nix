@@ -69,12 +69,11 @@
           # The remote script is quoted for the tablet's shell on purpose
           excludeShellChecks = [ "SC2016" "SC2029" ];
         };
-        # Claude Code on the tablet, with tablet/AGENTS.md
+        # Claude Code on the tablet
         rm-setup-claude = pkgs.writeShellApplication {
           name = "rm-setup-claude";
           runtimeInputs = [ pkgs.openssh pkgs.curl pkgs.jq pkgs.coreutils ];
-          text = builtins.replaceStrings [ "@agentsMd@" ] [ "${./tablet/AGENTS.md}" ]
-            (builtins.readFile ./scripts/rm-setup-claude.sh);
+          text = builtins.readFile ./scripts/rm-setup-claude.sh;
           # The remote scripts are quoted for the tablet's shell on purpose
           excludeShellChecks = [ "SC2016" "SC2029" "SC2088" ];
         };

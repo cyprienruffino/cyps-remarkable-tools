@@ -140,13 +140,10 @@ Pitfalls:
 The tablet runs Linux on aarch64 with glibc, so it can run Claude Code and
 build programs itself.
 
-- [tablet/AGENTS.md](tablet/AGENTS.md) describes the tablet to an agent
-  running there: the system, where files can go, BusyBox's quirks, building
-  programs, AppLoad, testing apps.
 - [tablet/appload-run](tablet/appload-run) runs a QML app off-screen on the
   tablet, to test it from there.
 - `rm-setup-claude [VERSION]` installs Claude Code on the tablet from the
-  PC, with AGENTS.md, without a package manager.
+  PC, without a package manager.
 
 With [reNix](https://github.com/cyprienruffino/reNix), the flake gives them
 to a tablet's home-manager configuration instead:
@@ -154,5 +151,4 @@ to a tablet's home-manager configuration instead:
 ```nix
 remarkable.packages = remarkable-tools.renixPackages;
 home.packages = [ config.remarkable.packages.appload-run.package pkgs.claude-code ];
-home.file.".claude/CLAUDE.md".source = "${remarkable-tools}/tablet/AGENTS.md";
 ```
