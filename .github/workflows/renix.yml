@@ -16,5 +16,5 @@ jobs:
     with:
       kind: flake
       name: ""
-      url: "github:cyprienruffino/remarkable-tools"
+      url: "github:cyprienruffino/remarkable-appload-devtools"
     secrets: inherit

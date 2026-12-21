@@ -24,9 +24,9 @@
     {
       packages = forAllSystems (pkgs: let tools = self.packages.${pkgs.stdenv.hostPlatform.system}; in rec {
         # Every tool that runs on the PC, in one package
-        default = remarkable-tools;
-        remarkable-tools = pkgs.symlinkJoin {
-          name = "remarkable-tools";
+        default = remarkable-appload-devtools;
+        remarkable-appload-devtools = pkgs.symlinkJoin {
+          name = "remarkable-appload-devtools";
           paths = map (name: tools.${name}) toolNames;
           meta.description = "Tools, on a PC, for developing apps for the reMarkable Paper Pro family";
         };
@@ -78,28 +78,28 @@
 
       # For reNix (remarkable.packages entries): appload-run on the tablet,
       # which reNix's CI caches. In a tablet's home-manager configuration:
-      #   remarkable.packages = remarkable-tools.renixPackages;
+      #   remarkable.packages = remarkable-appload-devtools.renixPackages;
       #   home.packages = [ config.remarkable.packages.appload-run.package ];
       renixPackages.appload-run.recipe = ./tablet/package.nix;
 
-      # remarkable-tools and each tool, in pkgs
+      # remarkable-appload-devtools and each tool, in pkgs
       overlays.default = final: _: {
-        remarkable-tools = self.packages.${final.stdenv.hostPlatform.system}.remarkable-tools;
+        remarkable-appload-devtools = self.packages.${final.stdenv.hostPlatform.system}.remarkable-appload-devtools;
       } // nixpkgs.lib.genAttrs toolNames (name: self.packages.${final.stdenv.hostPlatform.system}.${name});
 
-      # For a NixOS configuration: programs.remarkable-tools.enable = true;
+      # For a NixOS configuration: programs.remarkable-appload-devtools.enable = true;
       nixosModules.default = { config, lib, pkgs, ... }: {
-        options.programs.remarkable-tools = {
+        options.programs.remarkable-appload-devtools = {
           enable = lib.mkEnableOption "the tools for developing reMarkable apps";
           package = lib.mkOption {
             type = lib.types.package;
-            default = self.packages.${pkgs.stdenv.hostPlatform.system}.remarkable-tools;
-            defaultText = lib.literalMD "this flake's remarkable-tools";
+            default = self.packages.${pkgs.stdenv.hostPlatform.system}.remarkable-appload-devtools;
+            defaultText = lib.literalMD "this flake's remarkable-appload-devtools";
             description = "The tools, as one package";
           };
         };
-        config = lib.mkIf config.programs.remarkable-tools.enable {
-          environment.systemPackages = [ config.programs.remarkable-tools.package ];
+        config = lib.mkIf config.programs.remarkable-appload-devtools.enable {
+          environment.systemPackages = [ config.programs.remarkable-appload-devtools.package ];
         };
       };
 
@@ -124,7 +124,7 @@
               # rcc, qml and qmltestrunner, for AppLoad frontends
               pkgs.qt6.qtbase
               pkgs.qt6.qtdeclarative
-              self.packages.${pkgs.stdenv.hostPlatform.system}.remarkable-tools
+              self.packages.${pkgs.stdenv.hostPlatform.system}.remarkable-appload-devtools
             ];
 
             RM_TOOLCHAIN_FILE = "${self}/cmake/aarch64-remarkable.cmake";

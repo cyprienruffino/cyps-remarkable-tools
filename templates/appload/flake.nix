@@ -1,5 +1,5 @@
 {
-  inputs.remarkable-sdk.url = "github:cyprienruffino/nix-remarkable-sdk";
+  inputs.remarkable-sdk.url = "github:cyprienruffino/remarkable-appload-devtools";
 
   outputs = { remarkable-sdk, ... }: {
     devShells = remarkable-sdk.devShells;

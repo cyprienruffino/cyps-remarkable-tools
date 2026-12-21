@@ -1,4 +1,4 @@
-# remarkable-tools
+# remarkable-appload-devtools
 
 Tools for developing [AppLoad](https://github.com/asivery/rm-appload) apps
 for the reMarkable Paper Pro and Paper Pro Move, from a Linux PC:
@@ -16,19 +16,19 @@ It's a Nix flake.
 On NixOS, in your flake:
 
 ```nix
-inputs.remarkable-tools.url = "github:cyprienruffino/remarkable-tools";
+inputs.remarkable-appload-devtools.url = "github:cyprienruffino/remarkable-appload-devtools";
 
 # in nixosSystem's modules:
-remarkable-tools.nixosModules.default
-{ programs.remarkable-tools.enable = true; }
+remarkable-appload-devtools.nixosModules.default
+{ programs.remarkable-appload-devtools.enable = true; }
 ```
 
-Elsewhere, the overlay (`remarkable-tools.overlays.default`) adds
-`pkgs.remarkable-tools` and each tool by name. To try them without
+Elsewhere, the overlay (`remarkable-appload-devtools.overlays.default`) adds
+`pkgs.remarkable-appload-devtools` and each tool by name. To try them without
 installing:
 
 ```sh
-nix shell github:cyprienruffino/remarkable-tools
+nix shell github:cyprienruffino/remarkable-appload-devtools
 ```
 
 The commands that talk to the tablet use SSH, as the host `remarkable`
@@ -38,7 +38,7 @@ xovi and AppLoad must be installed on the tablet.
 ## Starting an app
 
 ```sh
-nix flake init -t github:cyprienruffino/remarkable-tools
+nix flake init -t github:cyprienruffino/remarkable-appload-devtools
 ```
 
 creates an app with a QML frontend and a C++ backend, using
@@ -49,10 +49,10 @@ README says how to build and install it.
 ## The dev shell
 
 ```sh
-nix develop github:cyprienruffino/remarkable-tools
+nix develop github:cyprienruffino/remarkable-appload-devtools
 ```
 
-or, in a project's own flake, `remarkable-tools.devShells.${system}.default`.
+or, in a project's own flake, `remarkable-appload-devtools.devShells.${system}.default`.
 It has:
 
 - `aarch64-unknown-linux-gnu-gcc` and `g++`, and `$RM_TOOLCHAIN_FILE` for
@@ -143,6 +143,6 @@ the tablet). With [reNix](https://github.com/cyprienruffino/reNix), add it
 to a tablet's home-manager configuration:
 
 ```nix
-remarkable.packages = remarkable-tools.renixPackages;
+remarkable.packages = remarkable-appload-devtools.renixPackages;
 home.packages = [ config.remarkable.packages.appload-run.package ];
 ```
