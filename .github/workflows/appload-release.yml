@@ -1,0 +1,72 @@
+# Builds an AppLoad app for the tablets in its repository's dev shell, and
+# attaches it to a GitHub release, as NAME-aarch64.tar.gz (the app's folder)
+# and SHA256SUMS. In the app's repository, .github/workflows/release.yml:
+#
+#   name: Release
+#   on:
+#     release:
+#       types: [published]
+#     workflow_dispatch:
+#       inputs:
+#         tag:
+#           description: The release to build again
+#           required: true
+#   jobs:
+#     release:
+#       uses: cyprienruffino/reNix-devtools/.github/workflows/appload-release.yml@master
+#       with:
+#         name: myapp
+#         tag: ${{ inputs.tag }}
+#       permissions:
+#         contents: write
+#
+# The app's flake must have a dev shell with $RM_TOOLCHAIN_FILE (reNix-devtools'
+# own, or one built on it), and its CMake project must install the app's folder.
+name: AppLoad app release
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: "The app's folder in AppLoad's, and the archive's name"
+        required: true
+        type: string
+      cmake-args:
+        description: More CMake arguments for the tablet build
+        required: false
+        type: string
+        default: ""
+      tag:
+        description: The release's tag (by default, the published release's)
+        required: false
+        type: string
+        default: ""
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      NAME: ${{ inputs.name }}
+      CMAKE_ARGS: ${{ inputs.cmake-args }}
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+          submodules: recursive
+      - uses: cachix/install-nix-action@v31
+      - name: Build for the tablet
+        run: |
+          nix develop -c bash -ec '
+            cmake -B build-release -G Ninja -DCMAKE_TOOLCHAIN_FILE="$RM_TOOLCHAIN_FILE" $CMAKE_ARGS
+            cmake --build build-release
+            cmake --install build-release --prefix "dist-release/$NAME"'
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tar -czf "$NAME-aarch64.tar.gz" -C dist-release "$NAME"
+          sha256sum "$NAME-aarch64.tar.gz" > SHA256SUMS
+          gh release upload "$TAG" "$NAME-aarch64.tar.gz" SHA256SUMS --clobber
