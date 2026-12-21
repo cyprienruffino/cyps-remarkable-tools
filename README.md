@@ -1,4 +1,4 @@
-# remarkable-appload-devtools
+# reNix-devtools
 
 Tools for developing [AppLoad](https://github.com/asivery/rm-appload) apps
 for the reMarkable Paper Pro and Paper Pro Move, on Linux or macOS:
@@ -9,7 +9,10 @@ for the reMarkable Paper Pro and Paper Pro Move, on Linux or macOS:
 - commands to install apps on the tablet, follow its logs, take
   screenshots and simulate touches, pen strokes and keys.
 
-It's a Nix flake.
+It's a Nix flake, the development side of
+[reNix](https://github.com/cyprienruffino/reNix), which installs the apps
+on the tablet. The tools themselves don't need reNix on the tablet: only
+xovi and AppLoad.
 
 ## Installing
 
@@ -28,28 +31,28 @@ does both in one step.)
 To try the tools without installing them:
 
 ```sh
-nix shell github:cyprienruffino/remarkable-appload-devtools
+nix shell github:cyprienruffino/reNix-devtools
 ```
 
 To install them in your user's profile:
 
 ```sh
-nix profile add github:cyprienruffino/remarkable-appload-devtools
+nix profile add github:cyprienruffino/reNix-devtools
 ```
 
 (`nix profile install` with older versions of Nix.) Or, if you manage your
 system or home with Nix, add the flake as an input
-(`inputs.remarkable-appload-devtools.url =
-"github:cyprienruffino/remarkable-appload-devtools"`) and import its module:
+(`inputs.renix-devtools.url =
+"github:cyprienruffino/reNix-devtools"`) and import its module:
 
 - home-manager, on any Linux or macOS:
-  `remarkable-appload-devtools.homeModules.default`;
-- nix-darwin: `remarkable-appload-devtools.darwinModules.default`;
-- NixOS: `remarkable-appload-devtools.nixosModules.default`;
+  `renix-devtools.homeModules.default`;
+- nix-darwin: `renix-devtools.darwinModules.default`;
+- NixOS: `renix-devtools.nixosModules.default`;
 
-then set `programs.remarkable-appload-devtools.enable = true;`. The overlay
-(`remarkable-appload-devtools.overlays.default`) adds
-`pkgs.remarkable-appload-devtools` and each tool by name.
+then set `programs.renix-devtools.enable = true;`. The overlay
+(`renix-devtools.overlays.default`) adds
+`pkgs.renix-devtools` and each tool by name.
 
 The commands that talk to the tablet use SSH, as the host `remarkable`
 (set `RM_HOST` to use another, e.g. `RM_HOST=root@10.11.99.1` over USB).
@@ -58,7 +61,7 @@ xovi and AppLoad must be installed on the tablet.
 ## Starting an app
 
 ```sh
-nix flake init -t github:cyprienruffino/remarkable-appload-devtools
+nix flake init -t github:cyprienruffino/reNix-devtools
 ```
 
 creates an app with a QML frontend and a C++ backend, using
@@ -69,10 +72,10 @@ README says how to build and install it.
 ## The dev shell
 
 ```sh
-nix develop github:cyprienruffino/remarkable-appload-devtools
+nix develop github:cyprienruffino/reNix-devtools
 ```
 
-or, in a project's own flake, `remarkable-appload-devtools.devShells.${system}.default`.
+or, in a project's own flake, `renix-devtools.devShells.${system}.default`.
 It has:
 
 - a cross compiler for the tablet, and `$RM_TOOLCHAIN_FILE` for CMake
@@ -171,6 +174,6 @@ the tablet). With [reNix](https://github.com/cyprienruffino/reNix), add it
 to a tablet's home-manager configuration:
 
 ```nix
-remarkable.packages = remarkable-appload-devtools.renixPackages;
+remarkable.packages = renix-devtools.renixPackages;
 home.packages = [ config.remarkable.packages.appload-run.package ];
 ```
