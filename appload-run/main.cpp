@@ -550,6 +550,11 @@ int main(int argc, char *argv[])
     )";
     QQmlComponent component(&engine);
     component.setData(windowQml, QUrl::fromLocalFile(QDir(appDir).filePath("appload-run-window.qml")));
+    if (component.isError()) {
+        // (a QML module Qt is missing, e.g. a distribution's separate package)
+        qCritical("appload-run: %s", qPrintable(component.errorString()));
+        return 1;
+    }
     auto *window = qobject_cast<QQuickWindow *>(component.createWithInitialProperties({
         { "entry", QUrl("qrc:/app" + entry) },
         { "width", size.width() },
