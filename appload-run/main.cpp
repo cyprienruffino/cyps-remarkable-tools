@@ -4,6 +4,10 @@
 // module, starts backend/entry with a SOCK_SEQPACKET socket and relays
 // messages between it and the frontend, using the same protocol.
 //
+// macOS has no SOCK_SEQPACKET Unix sockets: there (APPLOAD_STREAM_SOCKET,
+// as in xochitl-helpers' appload.h), the same messages go over a stream
+// socket, the header then exactly `length` bytes of contents.
+//
 // With --control SOCKET the app stays open and takes commands, which
 // appload-run --send SOCKET COMMAND... sends.
 
@@ -24,6 +28,7 @@
 #include <QTest>
 #include <QTimer>
 
+#include <fcntl.h>
 #include <sys/socket.h>
 #include <sys/time.h>
 #include <sys/un.h>
@@ -32,7 +37,95 @@
 #include <cstring>
 #include <vector>
 
+#ifndef APPLOAD_STREAM_SOCKET
+#ifdef __APPLE__
+#define APPLOAD_STREAM_SOCKET 1
+#else
+#define APPLOAD_STREAM_SOCKET 0
+#endif
+#endif
+#ifndef MSG_NOSIGNAL
+#define MSG_NOSIGNAL 0 // macOS: SO_NOSIGPIPE instead (socketOptions)
+#endif
+
 namespace {
+
+// A Unix socket of the protocol's kind, closed on exec, that a closed peer
+// doesn't kill the process through
+void socketOptions(int fd)
+{
+    if (fd == -1) {
+        return;
+    }
+    fcntl(fd, F_SETFD, FD_CLOEXEC);
+#ifdef SO_NOSIGPIPE
+    const int yes = 1;
+    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof yes);
+#endif
+}
+
+int unixSocket()
+{
+    const int fd = socket(AF_UNIX, APPLOAD_STREAM_SOCKET ? SOCK_STREAM : SOCK_SEQPACKET, 0);
+    socketOptions(fd);
+    return fd;
+}
+
+int acceptSocket(int listenFd)
+{
+    const int fd = ::accept(listenFd, nullptr, nullptr);
+    socketOptions(fd);
+    return fd;
+}
+
+bool sendAll(int fd, const void *data, size_t size)
+{
+    const char *bytes = static_cast<const char *>(data);
+    while (size > 0) {
+        const ssize_t sent = ::send(fd, bytes, size, MSG_NOSIGNAL);
+        if (sent <= 0) {
+            return false;
+        }
+        bytes += sent;
+        size -= size_t(sent);
+    }
+    return true;
+}
+
+// A packet of the protocol: with a stream socket, `size` bytes exactly
+ssize_t receiveSized(int fd, void *data, size_t size)
+{
+    return recv(fd, data, size, APPLOAD_STREAM_SOCKET ? MSG_WAITALL : 0);
+}
+
+// The control socket's one command per connection, and its answer: with a
+// stream socket, the sender then ends its side
+bool sendPacket(int fd, const QByteArray &packet)
+{
+    if (!APPLOAD_STREAM_SOCKET) {
+        return ::send(fd, packet.constData(), packet.size(), MSG_NOSIGNAL) != -1;
+    }
+    return sendAll(fd, packet.constData(), packet.size()) && shutdown(fd, SHUT_WR) == 0;
+}
+
+ssize_t receivePacket(int fd, char *buffer, size_t size)
+{
+    if (!APPLOAD_STREAM_SOCKET) {
+        return recv(fd, buffer, size, 0);
+    }
+    size_t length = 0;
+    while (length < size) {
+        const ssize_t received = recv(fd, buffer + length, size - length, 0);
+        if (received < 0) {
+            return length > 0 ? ssize_t(length) : -1;
+        }
+        if (received == 0) {
+            break;
+        }
+        length += size_t(received);
+    }
+    return ssize_t(length);
+}
 
 constexpr int MSG_TERMINATE = -1;
 constexpr int MSG_NEW_FRONTEND = -2;
@@ -63,7 +156,7 @@ public:
         const QByteArray path = m_socketPath.toLocal8Bit();
         unlink(path.constData());
 
-        m_listenFd = socket(AF_UNIX, SOCK_SEQPACKET, 0);
+        m_listenFd = unixSocket();
         sockaddr_un address = {};
         address.sun_family = AF_UNIX;
         strncpy(address.sun_path, path.constData(), sizeof address.sun_path - 1);
@@ -106,8 +199,14 @@ public:
         }
         const QByteArray bytes = contents.toUtf8();
         const Header header = { type, int(bytes.size()) };
-        ::send(m_fd, &header, sizeof header, 0);
-        ::send(m_fd, bytes.constData(), bytes.size(), 0);
+        if (APPLOAD_STREAM_SOCKET) {
+            if (sendAll(m_fd, &header, sizeof header)) {
+                sendAll(m_fd, bytes.constData(), bytes.size());
+            }
+            return;
+        }
+        ::send(m_fd, &header, sizeof header, MSG_NOSIGNAL);
+        ::send(m_fd, bytes.constData(), bytes.size(), MSG_NOSIGNAL);
     }
 
     void terminate()
@@ -126,7 +225,7 @@ public:
 private:
     void accept()
     {
-        m_fd = ::accept(m_listenFd, nullptr, nullptr);
+        m_fd = acceptSocket(m_listenFd);
         if (m_fd == -1) {
             return;
         }
@@ -189,7 +288,7 @@ private:
 void Backend::receive()
 {
     Header header;
-    if (recv(m_fd, &header, sizeof header, 0) < ssize_t(sizeof header)) {
+    if (receiveSized(m_fd, &header, sizeof header) < ssize_t(sizeof header)) {
         qInfo("appload-run: backend disconnected");
         static_cast<QSocketNotifier *>(sender())->setEnabled(false);
         close(m_fd);
@@ -203,7 +302,7 @@ void Backend::receive()
     // The backend may skip the contents packet when it's empty
     ssize_t received = 0;
     if (header.length > 0) {
-        received = recv(m_fd, m_buffer.data(), header.length, 0);
+        received = receiveSized(m_fd, m_buffer.data(), header.length);
     }
     const QString contents = QString::fromUtf8(m_buffer.data(), std::max<ssize_t>(received, 0));
     for (AppLoadEndpoint *endpoint : m_endpoints) {
@@ -288,7 +387,7 @@ bool listenForCommands(const QString &path, QQuickWindow *window)
 {
     const QByteArray localPath = path.toLocal8Bit();
     sockaddr_un address;
-    const int listenFd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC, 0);
+    const int listenFd = unixSocket();
     if (listenFd == -1 || !socketAddress(localPath, address)) {
         qCritical("appload-run: invalid control socket %s", localPath.constData());
         return false;
@@ -300,7 +399,7 @@ bool listenForCommands(const QString &path, QQuickWindow *window)
     }
     auto *notifier = new QSocketNotifier(listenFd, QSocketNotifier::Read, window);
     QObject::connect(notifier, &QSocketNotifier::activated, window, [listenFd, window, notifier] {
-        const int fd = accept4(listenFd, nullptr, nullptr, SOCK_CLOEXEC);
+        const int fd = acceptSocket(listenFd);
         if (fd == -1) {
             return;
         }
@@ -309,10 +408,9 @@ bool listenForCommands(const QString &path, QQuickWindow *window)
         // Commands run the event loop: don't start another one meanwhile
         notifier->setEnabled(false);
         char buffer[8192];
-        const ssize_t length = recv(fd, buffer, sizeof buffer, 0);
+        const ssize_t length = receivePacket(fd, buffer, sizeof buffer);
         if (length > 0) {
-            const QByteArray answer = runCommand(window, QString::fromLocal8Bit(buffer, length)).toLocal8Bit();
-            ::send(fd, answer.constData(), answer.size(), MSG_NOSIGNAL);
+            sendPacket(fd, runCommand(window, QString::fromLocal8Bit(buffer, length)).toLocal8Bit());
         }
         close(fd);
         notifier->setEnabled(true);
@@ -333,7 +431,7 @@ int sendCommand(int argc, char *argv[])
         command += argv[i];
     }
     sockaddr_un address;
-    const int fd = socket(AF_UNIX, SOCK_SEQPACKET, 0);
+    const int fd = unixSocket();
     if (fd == -1 || !socketAddress(argv[2], address) || connect(fd, reinterpret_cast<sockaddr *>(&address), sizeof address) != 0) {
         fprintf(stderr, "appload-run: no app is listening on %s\n", argv[2]);
         return 1;
@@ -341,8 +439,7 @@ int sendCommand(int argc, char *argv[])
     const timeval timeout = { 30, 0 };
     setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &timeout, sizeof timeout);
     char answer[8192];
-    const ssize_t length = send(fd, command.constData(), command.size(), MSG_NOSIGNAL) == -1
-        ? -1 : recv(fd, answer, sizeof answer, 0);
+    const ssize_t length = !sendPacket(fd, command) ? -1 : receivePacket(fd, answer, sizeof answer);
     if (length <= 0) {
         fprintf(stderr, "appload-run: no answer, the app closed or is stuck\n");
         return 1;

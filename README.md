@@ -1,7 +1,7 @@
 # remarkable-appload-devtools
 
 Tools for developing [AppLoad](https://github.com/asivery/rm-appload) apps
-for the reMarkable Paper Pro and Paper Pro Move, from a Linux PC:
+for the reMarkable Paper Pro and Paper Pro Move, on Linux or macOS:
 
 - a dev shell with a cross compiler for the tablet and Qt's tools;
 - a template for a new app, with a QML frontend and a C++ backend;
@@ -13,23 +13,43 @@ It's a Nix flake.
 
 ## Installing
 
-On NixOS, in your flake:
+The tools come with [Nix](https://nixos.org/download/), which installs on
+any Linux distribution and on macOS, next to the system's own packages:
 
-```nix
-inputs.remarkable-appload-devtools.url = "github:cyprienruffino/remarkable-appload-devtools";
-
-# in nixosSystem's modules:
-remarkable-appload-devtools.nixosModules.default
-{ programs.remarkable-appload-devtools.enable = true; }
+```sh
+sh <(curl -L https://nixos.org/nix/install) --daemon
 ```
 
-Elsewhere, the overlay (`remarkable-appload-devtools.overlays.default`) adds
-`pkgs.remarkable-appload-devtools` and each tool by name. To try them without
-installing:
+Then enable flakes, once: add `experimental-features = nix-command flakes`
+to `~/.config/nix/nix.conf`. (The
+[Determinate Systems installer](https://github.com/DeterminateSystems/nix-installer)
+does both in one step.)
+
+To try the tools without installing them:
 
 ```sh
 nix shell github:cyprienruffino/remarkable-appload-devtools
 ```
+
+To install them in your user's profile:
+
+```sh
+nix profile add github:cyprienruffino/remarkable-appload-devtools
+```
+
+(`nix profile install` with older versions of Nix.) Or, if you manage your
+system or home with Nix, add the flake as an input
+(`inputs.remarkable-appload-devtools.url =
+"github:cyprienruffino/remarkable-appload-devtools"`) and import its module:
+
+- home-manager, on any Linux or macOS:
+  `remarkable-appload-devtools.homeModules.default`;
+- nix-darwin: `remarkable-appload-devtools.darwinModules.default`;
+- NixOS: `remarkable-appload-devtools.nixosModules.default`;
+
+then set `programs.remarkable-appload-devtools.enable = true;`. The overlay
+(`remarkable-appload-devtools.overlays.default`) adds
+`pkgs.remarkable-appload-devtools` and each tool by name.
 
 The commands that talk to the tablet use SSH, as the host `remarkable`
 (set `RM_HOST` to use another, e.g. `RM_HOST=root@10.11.99.1` over USB).
@@ -55,10 +75,12 @@ nix develop github:cyprienruffino/remarkable-appload-devtools
 or, in a project's own flake, `remarkable-appload-devtools.devShells.${system}.default`.
 It has:
 
-- `aarch64-unknown-linux-gnu-gcc` and `g++`, and `$RM_TOOLCHAIN_FILE` for
-  CMake (`cmake -B build -DCMAKE_TOOLCHAIN_FILE=$RM_TOOLCHAIN_FILE`).
-  Binaries use the tablet's dynamic linker and link libstdc++ statically, so
-  they only need the tablet's glibc;
+- a cross compiler for the tablet, and `$RM_TOOLCHAIN_FILE` for CMake
+  (`cmake -B build -DCMAKE_TOOLCHAIN_FILE=$RM_TOOLCHAIN_FILE`). On Linux
+  it's GCC (`aarch64-unknown-linux-gnu-gcc` and `g++`); on macOS, clang and
+  lld (`aarch64-remarkable-linux-gnu-clang` and `clang++`), with the same
+  glibc and libstdc++. Binaries use the tablet's dynamic linker and link
+  libstdc++ statically, so they only need the tablet's glibc;
 - Qt 6's `rcc`, `qml` and `qmltestrunner`, to pack, preview and test QML;
 - CMake, Ninja, pkg-config and Python;
 - the tools below.
@@ -74,6 +96,12 @@ starts the app's backend over AppLoad's socket protocol, and shows the
 frontend at the Paper Pro Move's resolution (`--size pro` for the Paper Pro,
 or `WIDTHxHEIGHT`). xochitl's own QML modules that apps may use, and
 xochitl-helpers' extension, are replaced by stand-ins that do nothing.
+
+On macOS, which has no `SOCK_SEQPACKET` Unix sockets, `appload-run` and
+backends built with xochitl-helpers' `appload.h` carry the same messages
+over a stream socket instead. A backend built for the PC must also avoid
+Linux-only APIs; xochitl-helpers' headers already do (there, `pen_strokes.h`
+finds no digitizer).
 
 To test without a display:
 

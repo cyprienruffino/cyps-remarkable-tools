@@ -25,11 +25,11 @@
     "xochitl-helpers": {
       "flake": false,
       "locked": {
-        "lastModified": 1797779771,
-        "narHash": "sha256-UvlyKXX37iUrruWWGNjXRiBGCZ/jsaaoSiwtIzmlsr0=",
+        "lastModified": 1797869479,
+        "narHash": "sha256-d9U+DuQEX9gksKQx6rd4HWWfQC6KUQBHdrN7rH/dI+E=",
         "owner": "cyprienruffino",
         "repo": "xochitl-helpers",
-        "rev": "181e135d803defd3ea54b462b13c2dccf195f8c1",
+        "rev": "4011f8bba11f768fbadb6e64bebd9994747e125d",
         "type": "github"
       },
       "original": {

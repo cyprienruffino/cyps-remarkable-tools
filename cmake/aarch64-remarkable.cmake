@@ -5,8 +5,15 @@
 set(CMAKE_SYSTEM_NAME Linux)
 set(CMAKE_SYSTEM_PROCESSOR aarch64)
 
-set(CMAKE_C_COMPILER aarch64-unknown-linux-gnu-gcc)
-set(CMAKE_CXX_COMPILER aarch64-unknown-linux-gnu-g++)
+# The dev shell's cross compiler: GCC on Linux, clang on macOS (RM_CC and
+# RM_CXX name it)
+if(DEFINED ENV{RM_CC})
+    set(CMAKE_C_COMPILER $ENV{RM_CC})
+    set(CMAKE_CXX_COMPILER $ENV{RM_CXX})
+else()
+    set(CMAKE_C_COMPILER aarch64-unknown-linux-gnu-gcc)
+    set(CMAKE_CXX_COMPILER aarch64-unknown-linux-gnu-g++)
+endif()
 
 # Binaries run on the device's glibc, so they must use its dynamic linker
 # rather than the Nix store one. libstdc++ is linked statically so binaries

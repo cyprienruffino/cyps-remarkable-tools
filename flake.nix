@@ -18,7 +18,8 @@
         "rm-screenshot"
         "rm-input"
       ];
-      systems = [ "x86_64-linux" "aarch64-linux" ];
+      # Linux and macOS
+      systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
@@ -31,14 +32,20 @@
           meta.description = "Tools, on a PC, for developing apps for the reMarkable Paper Pro family";
         };
 
-        # The device side of rm-input, static so it doesn't depend on the tablet's libraries
-        rm-input-device = pkgs.pkgsCross.aarch64-multiplatform.stdenv.mkDerivation {
+        # The device side of rm-input, static so it doesn't depend on the
+        # tablet's libraries. Zig cross-compiles it from any system, macOS
+        # included, with its own musl.
+        rm-input-device = pkgs.stdenvNoCC.mkDerivation {
           pname = "rm-input-device";
           version = "0.1.0";
           src = "${xochitl-helpers}/rm-input";
-          buildInputs = [ pkgs.pkgsCross.aarch64-multiplatform.glibc.static ];
-          buildPhase = "$CC -O2 -static -Wall -o rm-input rm-input.c";
+          nativeBuildInputs = [ pkgs.zig ];
+          buildPhase = ''
+            export ZIG_GLOBAL_CACHE_DIR=$TMPDIR/zig-cache ZIG_LOCAL_CACHE_DIR=$TMPDIR/zig-cache
+            zig cc -target aarch64-linux-musl -static -O2 -s -Wall -o rm-input rm-input.c
+          '';
           installPhase = "install -Dm755 rm-input $out/bin/rm-input";
+          dontStrip = true;
         };
         rm-deploy-extension = pkgs.writeShellApplication {
           name = "rm-deploy-extension";
@@ -87,21 +94,25 @@
         remarkable-appload-devtools = self.packages.${final.stdenv.hostPlatform.system}.remarkable-appload-devtools;
       } // nixpkgs.lib.genAttrs toolNames (name: self.packages.${final.stdenv.hostPlatform.system}.${name});
 
-      # For a NixOS configuration: programs.remarkable-appload-devtools.enable = true;
-      nixosModules.default = { config, lib, pkgs, ... }: {
-        options.programs.remarkable-appload-devtools = {
-          enable = lib.mkEnableOption "the tools for developing reMarkable apps";
-          package = lib.mkOption {
-            type = lib.types.package;
-            default = self.packages.${pkgs.stdenv.hostPlatform.system}.remarkable-appload-devtools;
-            defaultText = lib.literalMD "this flake's remarkable-appload-devtools";
-            description = "The tools, as one package";
+      # For a NixOS, nix-darwin or home-manager configuration:
+      #   programs.remarkable-appload-devtools.enable = true;
+      nixosModules.default = self.lib.module (cfg: { environment.systemPackages = [ cfg.package ]; });
+      darwinModules.default = self.nixosModules.default;
+      homeModules.default = self.lib.module (cfg: { home.packages = [ cfg.package ]; });
+
+      lib.module = install: { config, lib, pkgs, ... }:
+        let cfg = config.programs.remarkable-appload-devtools; in {
+          options.programs.remarkable-appload-devtools = {
+            enable = lib.mkEnableOption "the tools for developing reMarkable apps";
+            package = lib.mkOption {
+              type = lib.types.package;
+              default = self.packages.${pkgs.stdenv.hostPlatform.system}.remarkable-appload-devtools;
+              defaultText = lib.literalMD "this flake's remarkable-appload-devtools";
+              description = "The tools, as one package";
+            };
           };
+          config = lib.mkIf cfg.enable (install cfg);
         };
-        config = lib.mkIf config.programs.remarkable-appload-devtools.enable {
-          environment.systemPackages = [ config.programs.remarkable-appload-devtools.package ];
-        };
-      };
 
       templates.appload = {
         path = ./templates/appload;
@@ -111,12 +122,19 @@
 
       devShells = forAllSystems (pkgs:
         let
-          cross = pkgs.pkgsCross.aarch64-multiplatform;
+          # The cross compiler: nixpkgs' GCC on Linux; on macOS, where it
+          # doesn't build, clang with the same glibc and libstdc++
+          linux = pkgs.stdenv.hostPlatform.isLinux;
+          gcc = pkgs.pkgsCross.aarch64-multiplatform.buildPackages.gcc;
+          clang = import ./cmake/clang-toolchain.nix {
+            inherit pkgs;
+            target = nixpkgs.legacyPackages.aarch64-linux;
+          };
         in
         {
-          default = pkgs.mkShell {
+          default = pkgs.mkShell ({
             packages = [
-              cross.buildPackages.gcc
+              (if linux then gcc else clang)
               pkgs.cmake
               pkgs.ninja
               pkgs.pkg-config
@@ -128,9 +146,6 @@
             ];
 
             RM_TOOLCHAIN_FILE = "${self}/cmake/aarch64-remarkable.cmake";
-            # Don't embed Nix store library paths in device binaries
-            NIX_DONT_SET_RPATH_aarch64_unknown_linux_gnu = 1;
-            NIX_NO_SELF_RPATH = 1;
             RCC_EXECUTABLE = "${pkgs.qt6.qtbase}/libexec/rcc";
             QT_PLUGIN_PATH = "${pkgs.qt6.qtbase}/${pkgs.qt6.qtbase.qtPluginPrefix}";
             QML2_IMPORT_PATH = "${pkgs.qt6.qtdeclarative}/${pkgs.qt6.qtbase.qtQmlPrefix}";
@@ -139,7 +154,14 @@
             shellHook = ''
               export PATH="$PATH:${pkgs.qt6.qtbase}/libexec"
             '';
-          };
+          } // (if linux then {
+            # Don't embed Nix store library paths in device binaries
+            NIX_DONT_SET_RPATH_aarch64_unknown_linux_gnu = 1;
+            NIX_NO_SELF_RPATH = 1;
+          } else {
+            RM_CC = "aarch64-remarkable-linux-gnu-clang";
+            RM_CXX = "aarch64-remarkable-linux-gnu-clang++";
+          }));
         });
     };
 }
