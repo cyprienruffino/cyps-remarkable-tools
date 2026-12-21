@@ -137,18 +137,12 @@ Pitfalls:
 
 ## On the tablet
 
-The tablet runs Linux on aarch64 with glibc, so it can run Claude Code and
-build programs itself.
-
-- [tablet/appload-run](tablet/appload-run) runs a QML app off-screen on the
-  tablet, to test it from there.
-- `rm-setup-claude [VERSION]` installs Claude Code on the tablet from the
-  PC, without a package manager.
-
-With [reNix](https://github.com/cyprienruffino/reNix), the flake gives them
-to a tablet's home-manager configuration instead:
+[tablet/appload-run](tablet/appload-run) runs a QML app off-screen on the
+tablet itself, to test it there (from a terminal, or an agent running on
+the tablet). With [reNix](https://github.com/cyprienruffino/reNix), add it
+to a tablet's home-manager configuration:
 
 ```nix
 remarkable.packages = remarkable-tools.renixPackages;
-home.packages = [ config.remarkable.packages.appload-run.package pkgs.claude-code ];
+home.packages = [ config.remarkable.packages.appload-run.package ];
 ```

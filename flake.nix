@@ -17,7 +17,6 @@
         "rm-logs"
         "rm-screenshot"
         "rm-input"
-        "rm-setup-claude"
       ];
       systems = [ "x86_64-linux" "aarch64-linux" ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
@@ -68,14 +67,6 @@
           text = builtins.readFile ./scripts/rm-screenshot.sh;
           # The remote script is quoted for the tablet's shell on purpose
           excludeShellChecks = [ "SC2016" "SC2029" ];
-        };
-        # Claude Code on the tablet
-        rm-setup-claude = pkgs.writeShellApplication {
-          name = "rm-setup-claude";
-          runtimeInputs = [ pkgs.openssh pkgs.curl pkgs.jq pkgs.coreutils ];
-          text = builtins.readFile ./scripts/rm-setup-claude.sh;
-          # The remote scripts are quoted for the tablet's shell on purpose
-          excludeShellChecks = [ "SC2016" "SC2029" "SC2088" ];
         };
         rm-logs = pkgs.writeShellApplication {
           name = "rm-logs";
