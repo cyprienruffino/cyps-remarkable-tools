@@ -156,8 +156,3 @@ remarkable.packages = remarkable-tools.renixPackages;
 home.packages = [ config.remarkable.packages.appload-run.package pkgs.claude-code ];
 home.file.".claude/CLAUDE.md".source = "${remarkable-tools}/tablet/AGENTS.md";
 ```
-
-## Research
-
-[research/](research) has the small apps that worked out how xochitl's ink
-and library can be used from an app, kept for reference.

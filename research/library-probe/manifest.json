@@ -1,8 +1,0 @@
-{
-    "id": "library-probe",
-    "name": "Library probe",
-    "entry": "/ui/main.qml",
-    "loadsBackend": false,
-    "canHaveMultipleFrontends": false,
-    "supportsScaling": true
-}
