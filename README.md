@@ -1,183 +1,163 @@
-# cyps-remarkable-tools
+# remarkable-tools
 
-Tools, on a PC, for developing apps for the reMarkable Paper Pro family (Paper Pro,
-Paper Pro Move), mainly [AppLoad](https://github.com/asivery/rm-appload) apps.
-Enabled by a Nix flake
+Tools for developing [AppLoad](https://github.com/asivery/rm-appload) apps
+for the reMarkable Paper Pro and Paper Pro Move, from a Linux PC:
 
-## Installing on NixOS
+- a dev shell with a cross compiler for the tablet and Qt's tools;
+- a template for a new app, with a QML frontend and a C++ backend;
+- `appload-run`, which runs an app on the PC, backend included;
+- commands to install apps on the tablet, follow its logs, take
+  screenshots and simulate touches, pen strokes and keys.
 
-The tools (`appload-run`, `rm-deploy`, `rm-deploy-extension`, `rm-logs`,
-`rm-screenshot`, `rm-input`, `rm-setup-claude`), all
-described below, are one package, `remarkable-tools`. In your NixOS flake:
+It's a Nix flake.
+
+## Installing
+
+On NixOS, in your flake:
 
 ```nix
-inputs.remarkable-tools.url = "github:cyprienruffino/cyps-remarkable-tools";
+inputs.remarkable-tools.url = "github:cyprienruffino/remarkable-tools";
 
 # in nixosSystem's modules:
 remarkable-tools.nixosModules.default
 { programs.remarkable-tools.enable = true; }
 ```
 
-Or with the overlay (`remarkable-tools.overlays.default`), as
-`pkgs.remarkable-tools` or each tool by name. To try them without
-installing: `nix shell github:cyprienruffino/cyps-remarkable-tools`.
-
-## Dev shell
+Elsewhere, the overlay (`remarkable-tools.overlays.default`) adds
+`pkgs.remarkable-tools` and each tool by name. To try them without
+installing:
 
 ```sh
-nix develop github:cyprienruffino/nix-remarkable-sdk
+nix shell github:cyprienruffino/remarkable-tools
 ```
 
-It provides:
-
-- `aarch64-unknown-linux-gnu-gcc`/`g++`, a cross compiler for the tablet, and
-  `$RM_TOOLCHAIN_FILE`, a CMake toolchain file using it:
-  ```sh
-  cmake -B build -DCMAKE_TOOLCHAIN_FILE=$RM_TOOLCHAIN_FILE
-  ```
-  Binaries use the device's dynamic linker and link libstdc++ statically, so
-  they only depend on the device's glibc. nixpkgs is pinned to a release whose
-  glibc (2.40) is older than reMarkable OS's (2.43 on 3.29).
-- `rcc`, `qml` and `qmltestrunner` (Qt 6), to pack, preview and test AppLoad
-  QML frontends on a PC.
-- `cmake`, `ninja`, `pkg-config` and `python3`.
-- `appload-run`, `rm-deploy`, `rm-logs`, `rm-screenshot` and `rm-input`, below.
-- `rm-setup-claude`, to work on the tablet itself, below.
+The commands that talk to the tablet use SSH, as the host `remarkable`
+(set `RM_HOST` to use another, e.g. `RM_HOST=root@10.11.99.1` over USB).
+xovi and AppLoad must be installed on the tablet.
 
 ## Starting an app
 
 ```sh
-nix flake init -t github:cyprienruffino/nix-remarkable-sdk
+nix flake init -t github:cyprienruffino/remarkable-tools
 ```
 
-creates an AppLoad app with a QML frontend and a C++ backend, see its README.
-`backend/appload.h` is a header-only client for AppLoad's backend protocol.
+creates an app with a QML frontend and a C++ backend, using
+[xochitl-helpers](https://github.com/cyprienruffino/xochitl-helpers) for
+AppLoad's protocol, native ink, importing files and sharing over Wi-Fi. Its
+README says how to build and install it.
 
-## Running apps on a PC
+## The dev shell
 
-`appload-run <app directory>` stands in for AppLoad: it provides the
-`net.asivery.AppLoad` QML module, starts the app's real backend over the same
-socket protocol, and shows the frontend at the Paper Pro Move's resolution
-(`--size pro` for the Paper Pro, or `WIDTHxHEIGHT`). Apps can use some of
-xochitl's own QML modules, which `appload-run` replaces with stand-ins that do
-nothing (see `appload-run/stubs`):
+```sh
+nix develop github:cyprienruffino/remarkable-tools
+```
 
-- `xofm.libs.epaper`: `ScreenModeItem { mode: ScreenModeItem.Pen }` makes the
-  area it covers refresh with the fast, low latency waveform xochitl uses for
-  ink, e.g. over a drawing area.
+or, in a project's own flake, `remarkable-tools.devShells.${system}.default`.
+It has:
 
-For testing, `--tap X,Y` clicks and `--stroke X1,Y1:X2,Y2:...` drags like a
-pen (both repeatable) before `--screenshot file.png` saves the window and quits; with `QT_QPA_PLATFORM=offscreen` it needs no
-display:
+- `aarch64-unknown-linux-gnu-gcc` and `g++`, and `$RM_TOOLCHAIN_FILE` for
+  CMake (`cmake -B build -DCMAKE_TOOLCHAIN_FILE=$RM_TOOLCHAIN_FILE`).
+  Binaries use the tablet's dynamic linker and link libstdc++ statically, so
+  they only need the tablet's glibc;
+- Qt 6's `rcc`, `qml` and `qmltestrunner`, to pack, preview and test QML;
+- CMake, Ninja, pkg-config and Python;
+- the tools below.
+
+## Running an app on the PC
+
+```sh
+appload-run dist-pc/myapp
+```
+
+stands in for AppLoad: it provides the `net.asivery.AppLoad` QML module,
+starts the app's backend over AppLoad's socket protocol, and shows the
+frontend at the Paper Pro Move's resolution (`--size pro` for the Paper Pro,
+or `WIDTHxHEIGHT`). xochitl's own QML modules that apps may use, and
+xochitl-helpers' extension, are replaced by stand-ins that do nothing.
+
+To test without a display:
 
 ```sh
 QT_QPA_PLATFORM=offscreen appload-run --tap 477,890 --screenshot shot.png dist-pc/myapp
 ```
 
-With `--control SOCKET` the app stays open and takes commands, so that each
-can depend on what the last one did: `appload-run --send SOCKET tap 477,890`,
-`stroke X1,Y1:X2,Y2:...`, `screenshot shot.png` or `quit`.
+`--tap X,Y` clicks and `--stroke X1,Y1:X2,Y2:...` drags like a pen, before
+`--screenshot` saves the window and quits. With `--control SOCKET` the app
+stays open and takes commands one at a time: `appload-run --send SOCKET tap
+477,890`, `stroke ...`, `screenshot shot.png`, `quit`.
 
-On the tablet itself, [tablet/appload-run](tablet/appload-run) wraps all this
-to test QML apps off-screen, e.g. from a Claude Code session: see "Testing
-AppLoad apps" in [tablet/AGENTS.md](tablet/AGENTS.md). It's installed with
-[reNix](https://github.com/cyprienruffino/reNix), which caches it: in the
-tablet's home-manager configuration, with this flake as `remarkable-tools`,
+## Working with the tablet
+
+- **`rm-deploy [--restart] DIR`** installs an app folder as
+  `~/xovi/exthome/appload/<name>`. Tap Reload in AppLoad's menu to load it.
+  It only restarts xochitl if asked: restarting it while an app is open can
+  crash it.
+- **`rm-deploy-extension FILE.so`** installs a xovi extension and restarts
+  xochitl to load it. It refuses while an app is open, and removes the
+  extension again if xochitl doesn't come back.
+- **`rm-logs [PATTERN]`** follows xochitl's log, where AppLoad and its apps
+  log.
+- **`rm-screenshot [FILE.png]`** takes a screenshot. It needs the
+  [rm-shot](https://github.com/rmitchellscott/rm-shot) extension, and waits
+  until xochitl has been up for 30 s, since rm-shot crashes it before.
+- **`rm-input`** simulates input, in screen pixels, through the tablet's own
+  input devices, so xochitl handles it like the real thing:
+  - `rm-input tap X Y`, `rm-input swipe X1 Y1 X2 Y2 [MS]`;
+  - `rm-input pen X1,Y1 X2,Y2 ... [/ X1,Y1 ...]`, a pen stroke (`/` lifts
+    the pen);
+  - `rm-input key KEY[+KEY...]` and `rm-input type TEXT`, on an attached
+    Type Folio. Keys have their Linux names, so they go by position: on a
+    French folio, `a` is the key printed Q;
+  - `rm-input record [touch|pen|key]` prints what the real devices send.
+
+  With `rm-screenshot`, that's enough to drive the tablet remotely. Take a
+  fresh screenshot before each tap, since the screen may have changed. To
+  close a fullscreen app, swipe down from the top center and tap the X
+  before the title bar hides again.
+
+## A development loop
+
+1. Build in the dev shell, for the PC and for the tablet.
+2. Run it on the PC, e.g.
+   `appload-run --delay 3000 --screenshot out.png dist-pc/myapp`, and check
+   it prints no QML error: a frontend that doesn't load shows as a blank app
+   on the tablet.
+3. Stop the app's running backend: `ssh remarkable 'kill $(pidof entry)'`.
+4. `rm-deploy dist/myapp`, then Reload in AppLoad's menu. Until then AppLoad
+   keeps the old frontend, with the new backend.
+
+Pitfalls:
+
+- An app that lists or reads xochitl's `qrc:` resources crashes xochitl.
+- The window's `applicationID` in `main.qml` must match `manifest.json`'s
+  id. `appload-run` doesn't check it.
+- The QML engine has no `Array.flatMap`.
+- A backend serving HTTP must use `send(…, MSG_NOSIGNAL)`, or a closed
+  browser tab kills it with SIGPIPE.
+
+## On the tablet
+
+The tablet runs Linux on aarch64 with glibc, so it can run Claude Code and
+build programs itself.
+
+- [tablet/AGENTS.md](tablet/AGENTS.md) describes the tablet to an agent
+  running there: the system, where files can go, BusyBox's quirks, building
+  programs, AppLoad, testing apps.
+- [tablet/appload-run](tablet/appload-run) runs a QML app off-screen on the
+  tablet, to test it from there.
+- `rm-setup-claude [VERSION]` installs Claude Code on the tablet from the
+  PC, with AGENTS.md, without a package manager.
+
+With [reNix](https://github.com/cyprienruffino/reNix), the flake gives them
+to a tablet's home-manager configuration instead:
 
 ```nix
 remarkable.packages = remarkable-tools.renixPackages;
-home.packages = [ config.remarkable.packages.appload-run.package ];
+home.packages = [ config.remarkable.packages.appload-run.package pkgs.claude-code ];
+home.file.".claude/CLAUDE.md".source = "${remarkable-tools}/tablet/AGENTS.md";
 ```
 
-To use it from a project's own flake, take
-`inputs.remarkable-sdk.devShells.${system}.default`.
+## Research
 
-## Helpers for apps on the tablet
-
-What runs on the tablet for its apps is in
-[xochitl-helpers](https://github.com/cyprienruffino/xochitl-helpers): the
-xovi extension (`import XochitlHelpers`, once called rm-sdk), the QML
-components for native ink (`NativeInk.qml`) and importing files into the
-library (`Library.qml`), and the backend headers for AppLoad's protocol
-(`appload.h`), the pen's strokes (`pen_strokes.h`) and sharing files over
-Wi-Fi (`http_share.h`), with their docs. The template's copies come from
-there. `appload-run` has a stand-in for `XochitlHelpers`, so apps using it
-still load on a PC.
-
-## Tablet helpers
-
-Both use the `remarkable` ssh host, set `RM_HOST` to use another one.
-
-- `rm-deploy [--restart] <app directory>` installs an AppLoad app directory
-  as `/home/root/xovi/exthome/appload/<directory name>`. Tap Reload in
-  AppLoad's menu to load it: until then AppLoad keeps using the app's previous
-  frontend, even when reopening it. It doesn't restart xochitl unless asked to:
-  restarting it while an AppLoad app is open can crash it.
-- `rm-logs [pattern]` follows xochitl's logs, where AppLoad and its apps log,
-  optionally filtered.
-- `rm-deploy-extension <extension.so>` installs a xovi extension and restarts
-  xochitl to load it. A broken extension crashes xochitl on every start, so it
-  refuses to run while an AppLoad app is open, checks that xochitl came back
-  with xovi, and removes the extension again if it didn't.
-- `rm-screenshot [output.png]` takes a screenshot of the tablet and copies it
-  here. It needs the [rm-shot](https://github.com/rmitchellscott/rm-shot) xovi
-  extension, and refuses to run until xochitl has been up for 30s: rm-shot
-  crashes xochitl when asked for a screenshot while it's starting.
-- `rm-input tap X Y`, `rm-input swipe X1 Y1 X2 Y2 [ms]` and
-  `rm-input pen X1,Y1 X2,Y2 ... [/ X1,Y1 ...]` (`/` lifting the pen between
-  strokes, for letters like P) simulate a finger or the pen, in screen
-  pixels, by writing events to the touchscreen and digitizer, which xochitl
-  handles like real ones. With `rm-screenshot`, that's enough to drive the
-  tablet remotely, e.g. to open an app from AppLoad's menu and test it.
-  Take a fresh screenshot before each tap: the screen may have changed.
-  Taps mirror what a real finger sends, which `rm-input record [touch|pen]`
-  prints for comparison. To close a fullscreen AppLoad app, swipe down from
-  the top center (`rm-input swipe 477 0 477 250`) and tap the X right away,
-  before AppLoad's title bar hides again. The screen size follows the
-  tablet's model (Paper Pro or Move).
-- `rm-input key KEY[+KEY...] ...` and `rm-input type TEXT` press keys on the
-  Type Folio, which must be attached: xochitl reads them with its own layout
-  and AppLoad forwards them to the app, like real keys. `key` names keys by
-  their Linux names, so by their position: `esc`, `enter`, `space`,
-  `ctrl+c`, `shift+a`, `altgr+e`, `leftbrace`, `backslash`... On a French
-  folio `a` is the key printed Q, and `backslash` is the `<>` key. `type`
-  types letters, digits, spaces and newlines, finding their keys in the
-  folio's language; other characters need `key`. The kernel drops codes the
-  folio doesn't declare (such as `102nd`), and `rm-input record
-  key` prints what the real keys send.
-
-They're also available without the dev shell:
-
-```sh
-nix run github:cyprienruffino/nix-remarkable-sdk#rm-deploy -- dist/myapp
-```
-
-## Working on the tablet itself
-
-The tablet is plain aarch64 Linux with glibc (2.43 on OS 3.29), so it can run
-Claude Code and build programs for itself. Two commands set that up over ssh,
-from the PC; both can be run again, to update or repair.
-
-- `rm-setup-claude [VERSION]` installs Claude Code: Anthropic's stock
-  `linux-arm64` build runs as it is (unlike on Android, where it needs a glibc
-  loader and patches). It downloads the latest version or VERSION, checks it
-  against the release's manifest, and copies it to `~/.local/bin/claude`
-  (skipped when the tablet already has it). It also installs
-  [tablet/AGENTS.md](tablet/AGENTS.md) as `~/.claude/AGENTS.md`, imported by
-  `~/.claude/CLAUDE.md`: what the tablet is, where files can go, BusyBox's
-  quirks, how to build programs, and AppLoad. Then log in once, over ssh where
-  copy-paste works: `ssh remarkable`, `claude`, `/login`, and open the URL it
-  gives on any device. The login is kept in `~/.claude`, and works in reTerm
-  too. Without a browser at all, `claude setup-token` on the PC gives a token
-  for `CLAUDE_CODE_OAUTH_TOKEN` on the tablet.
-- Git, OpenSSH and a C/C++ toolchain on the tablet come from Nix, with
-  [reNix](https://github.com/cyprienruffino/reNix): `home.packages` in the
-  tablet's home-manager configuration. (They came from a Debian chroot,
-  `rm-setup-debian`, until 2026-12-20.)
-
-To remove Claude Code: delete `~/.local/bin/claude` and `~/.claude`.
-
-## Handoffs
-
-[handoffs/](handoffs) has where each project stands (reScoreable, Dice & Life,
-this SDK, the other apps), how to work on it, and what to do next.
+[research/](research) has the small apps that worked out how xochitl's ink
+and library can be used from an app, kept for reference.

@@ -23,8 +23,7 @@ reTerm, a terminal on the tablet's e-ink screen.
   (~1 GB of RAM).
 - `/home` (encrypted, ~45 GB) is the only persistent, writable place: work in
   `/home/root`. Firmware updates replace the system, not `/home`.
-- `~/.local/bin` is on the PATH (`claude`, `rm-input` live there), and so is
-  `~/.nix-profile/bin`, Nix's programs.
+- `~/.nix-profile/bin` is on the PATH: the programs installed with Nix.
 - Don't remount `/` read-write or change the system unless the user asks:
   it's the reMarkable's own, and an update overwrites it anyway.
 
